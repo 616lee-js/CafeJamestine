@@ -66,17 +66,25 @@ export default async function BrewPage({
 
   // Brew mode is read from a mount mid-pour, so the whole recipe must be visible at a glance.
   // The page is locked to the viewport and nothing scrolls: the steps region takes whatever is
-  // left over and its type scales with the step count. 100cqh is the steps list's own height, so
-  // dividing by the number of steps gives each row its share — clamped so a 4-step recipe is
-  // never blown up past the design system's brew sizes, and a 10-step one never shrinks to
-  // illegible. Real recipes here run 4-10 steps.
-  // Coefficients calibrated against the real recipes here (4-10 steps, descriptions averaging
-  // 42 chars but reaching 83, which wraps to two lines at full size). At 4-6 steps every
-  // viewport lands on the design system's full brew sizes - 24px description, 32px timestamp -
-  // with room for a two-line wrap. At 10 steps the type shrinks rather than the page scrolling.
-  const stepTime = "clamp(0.85rem, calc(46cqh / var(--n)), 2rem)";
-  const stepText = "clamp(0.8rem, calc(28cqh / var(--n)), 1.5rem)";
-  const stepPadY = "clamp(0.15rem, calc(9cqh / var(--n)), 0.875rem)";
+  // left over and the rows divide it.
+  //
+  // Type is sized for the WORST CASE — 10 steps, each description wrapping to two lines — and
+  // that same size is used at every step count, so the screen looks identical whether the recipe
+  // has 4 steps or 10. Deliberate: scaling type to the step count made short recipes huge and
+  // long ones cramped, so no two sessions looked alike. A consistent smaller size is preferred.
+  //
+  // 100cqh is the steps list's own height (container-type: size on the <ol>, so these only
+  // resolve on its children). Budget per row, with 9 gaps of 0.25rem and 0.125rem padding
+  // top and bottom:
+  //   row       = (100cqh - 2.25rem) / 10      = 10cqh - 0.225rem
+  //   available = row - 0.25rem                = 10cqh - 0.475rem
+  //   two lines at line-height 1.25            => font-size = available / 2.5 = 4cqh - 0.19rem
+  // The clamp floor keeps it legible at mount distance on a short viewport; the ceiling stops a
+  // tall screen from blowing it past the design system's brew sizes. Timestamps are always one
+  // line, so they get ~1.3x the description size.
+  const stepTime = "clamp(0.875rem, calc(5.2cqh - 0.25rem), 1.625rem)";
+  const stepText = "clamp(0.6875rem, calc(4cqh - 0.19rem), 1.25rem)";
+  const stepPadY = "0.125rem";
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
@@ -137,10 +145,9 @@ export default async function BrewPage({
             <p className="text-brew-step text-muted-foreground">No steps recorded.</p>
           ) : (
             <ol
-              className="grid min-h-0 flex-1 gap-2 [container-type:size]"
+              className="grid min-h-0 flex-1 gap-1 [container-type:size]"
               style={
                 {
-                  "--n": steps.length,
                   gridTemplateRows: `repeat(${steps.length}, minmax(0, 1fr))`,
                 } as React.CSSProperties
               }
