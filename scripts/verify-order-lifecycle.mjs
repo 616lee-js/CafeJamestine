@@ -204,6 +204,47 @@ try {
     "anon has no select/insert/update/delete on menu_sections",
     JSON.stringify(anonData),
   );
+
+  // --- 0024: anon must hold TRUNCATE nowhere ---------------------------------------------------
+  // TRUNCATE bypasses RLS, so this is the one privilege no policy could have defended against.
+  const stillTruncatable = (
+    await db.query(`
+      select relname from pg_class
+      where relnamespace='public'::regnamespace and relkind='r'
+        and has_table_privilege('anon','public.'||quote_ident(relname),'TRUNCATE')
+      order by relname`)
+  ).rows.map((r) => r.relname);
+  ok(
+    stillTruncatable.length === 0,
+    "anon can TRUNCATE no table in public",
+    stillTruncatable.join(",") || "none",
+  );
+
+  // The revoke only covered existing tables; this proves the default privilege was fixed too,
+  // so the next create table does not hand it straight back. Created as postgres, exactly as
+  // every migration in this repo is.
+  await attempt("create table public.verify_default_acl (id int)");
+  const freshTruncate = (
+    await db.query(
+      "select has_table_privilege('anon','public.verify_default_acl','TRUNCATE') as t",
+    )
+  ).rows[0].t;
+  ok(freshTruncate === false, "a NEWLY created table grants anon no TRUNCATE");
+
+  // Guard against the revoke having been too broad.
+  const authKept = (
+    await db.query(`
+      select
+        has_table_privilege('authenticated','public.menu_items','SELECT') as sel,
+        has_table_privilege('authenticated','public.menu_items','INSERT') as ins,
+        has_table_privilege('service_role','public.orders','SELECT') as svc
+      `)
+  ).rows[0];
+  ok(
+    authKept.sel && authKept.ins && authKept.svc,
+    "authenticated and service_role keep their data privileges",
+    JSON.stringify(authKept),
+  );
 } finally {
   await db.query("rollback");
   await db.end();
