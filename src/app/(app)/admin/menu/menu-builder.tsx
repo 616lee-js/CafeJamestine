@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toast } from "sonner";
 import { ActionButton } from "@/components/action-button";
 import { Logo } from "@/components/logo";
 import {
@@ -41,6 +42,24 @@ export type SourceOption = { id: string; label: string; meta: string | null };
 
 /** The value a Select uses for "no section"; Radix cannot hold an empty-string value. */
 const NO_SECTION = "__none__";
+
+/**
+ * Runs a server action and SHOWS the failure.
+ *
+ * Every action call in this file used to be a bare `onClick={() => action()}` or an
+ * `await` in a try/finally with no catch, so a rejected action produced an unhandled
+ * promise and absolutely nothing on screen — the row simply did not change. ActionButton
+ * does this properly for the destructive buttons; this is the same courtesy for the rest.
+ */
+async function run(fn: () => Promise<unknown>, failure: string) {
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    toast.error((e as Error)?.message || failure);
+    return false;
+  }
+}
 
 type Group = { section: MenuSection | null; items: MenuItem[] };
 
@@ -122,7 +141,7 @@ export function MenuBuilder({
         <MenuPreview groups={groups} />
       ) : (
         <>
-          <SectionManager sections={sections} />
+          <SectionManager sections={sections} items={items} />
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -188,6 +207,7 @@ export function MenuBuilder({
                           ) : (
                             <ReadRow
                               item={item}
+                              sections={sections}
                               sourceLabel={sourceLabels[item.id]}
                               isFirst={i === 0}
                               isLast={i === g.items.length - 1}
@@ -277,7 +297,7 @@ function MenuPreview({ groups }: { groups: Group[] }) {
   );
 }
 
-function SectionManager({ sections }: { sections: MenuSection[] }) {
+function SectionManager({ sections, items }: { sections: MenuSection[]; items: MenuItem[] }) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -308,12 +328,14 @@ function SectionManager({ sections }: { sections: MenuSection[] }) {
             disabled={busy || name.trim() === ""}
             onClick={async () => {
               setBusy(true);
-              try {
-                await createMenuSection(name);
+              const created = await run(
+                () => createMenuSection(name),
+                "Could not create that section.",
+              );
+              setBusy(false);
+              if (created) {
                 setName("");
                 setAdding(false);
-              } finally {
-                setBusy(false);
               }
             }}
           >
@@ -340,14 +362,20 @@ function SectionManager({ sections }: { sections: MenuSection[] }) {
                 <RenameRow section={s} onDone={() => setRenamingId(null)} />
               ) : (
                 <>
-                  <span className="truncate text-sm font-medium text-heading">{s.name}</span>
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="truncate text-sm font-medium text-heading">{s.name}</span>
+                    {/* The count makes "I made a section and nothing happened" legible. */}
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                      {items.filter((i) => i.menu_section_id === s.id).length} items
+                    </span>
+                  </span>
                   <span className="flex shrink-0 items-center gap-1">
                     <Button
                       variant="ghost"
                       size="icon-sm"
                       disabled={i === 0}
                       aria-label="Move section up"
-                      onClick={() => moveMenuSection(s.id, -1)}
+                      onClick={() => run(() => moveMenuSection(s.id, -1), "Could not reorder.")}
                     >
                       <ArrowUp />
                     </Button>
@@ -356,7 +384,7 @@ function SectionManager({ sections }: { sections: MenuSection[] }) {
                       size="icon-sm"
                       disabled={i === sections.length - 1}
                       aria-label="Move section down"
-                      onClick={() => moveMenuSection(s.id, 1)}
+                      onClick={() => run(() => moveMenuSection(s.id, 1), "Could not reorder.")}
                     >
                       <ArrowDown />
                     </Button>
@@ -406,12 +434,12 @@ function RenameRow({ section, onDone }: { section: MenuSection; onDone: () => vo
         disabled={busy || name.trim() === ""}
         onClick={async () => {
           setBusy(true);
-          try {
-            await renameMenuSection(section.id, name);
-            onDone();
-          } finally {
-            setBusy(false);
-          }
+          const renamed = await run(
+            () => renameMenuSection(section.id, name),
+            "Could not rename that section.",
+          );
+          setBusy(false);
+          if (renamed) onDone();
         }}
       >
         Save
@@ -537,17 +565,20 @@ function AddPanel({
           disabled={busy || !sourceId || name.trim() === ""}
           onClick={async () => {
             setBusy(true);
-            try {
-              await createMenuItem(
-                itemType,
-                sourceId,
-                name.trim(),
-                section === NO_SECTION ? null : section,
-              );
+            const added = await run(
+              () =>
+                createMenuItem(
+                  itemType,
+                  sourceId,
+                  name.trim(),
+                  section === NO_SECTION ? null : section,
+                ),
+              "Could not add that item.",
+            );
+            setBusy(false);
+            if (added) {
               setName("");
               onDone();
-            } finally {
-              setBusy(false);
             }
           }}
         >
@@ -561,17 +592,21 @@ function AddPanel({
 
 function ReadRow({
   item,
+  sections,
   sourceLabel,
   isFirst,
   isLast,
   onEdit,
 }: {
   item: MenuItem;
+  sections: MenuSection[];
   sourceLabel: string;
   isFirst: boolean;
   isLast: boolean;
   onEdit: () => void;
 }) {
+  const [busy, setBusy] = useState(false);
+
   return (
     <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4">
       <div className="flex min-w-0 flex-col gap-1">
@@ -588,22 +623,51 @@ function ReadRow({
         <p className="text-xs text-muted-foreground">Links to {sourceLabel}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {/* Filing an item is the common operation, so it belongs on the row itself. It used to
+            live only inside the Edit panel, which meant grouping eight items took eight trips
+            through a form — the reason sections looked like they did nothing. */}
+        {sections.length > 0 && (
+          <Select
+            value={item.menu_section_id ?? NO_SECTION}
+            disabled={busy}
+            onValueChange={async (v) => {
+              setBusy(true);
+              await run(
+                () => updateMenuItem(item.id, { menu_section_id: v === NO_SECTION ? null : v }),
+                "Could not move that item.",
+              );
+              setBusy(false);
+            }}
+          >
+            <SelectTrigger size="sm" className="w-40" aria-label="Section">
+              <SelectValue placeholder="Everything else" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_SECTION}>Everything else</SelectItem>
+              {sections.map((sec) => (
+                <SelectItem key={sec.id} value={sec.id}>
+                  {sec.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {/* Reordering is within the section — a move never jumps a section boundary. */}
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={isFirst}
+          disabled={isFirst || busy}
           aria-label="Move up"
-          onClick={() => moveMenuItem(item.id, -1)}
+          onClick={() => run(() => moveMenuItem(item.id, -1), "Could not reorder.")}
         >
           <ArrowUp />
         </Button>
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={isLast}
+          disabled={isLast || busy}
           aria-label="Move down"
-          onClick={() => moveMenuItem(item.id, 1)}
+          onClick={() => run(() => moveMenuItem(item.id, 1), "Could not reorder.")}
         >
           <ArrowDown />
         </Button>
@@ -727,20 +791,21 @@ function EditPanel({
           disabled={busy || name.trim() === ""}
           onClick={async () => {
             setBusy(true);
-            try {
-              await updateMenuItem(item.id, {
-                public_name: name.trim(),
-                public_description: description.trim() === "" ? null : description.trim(),
-                is_on_menu: onMenu,
-                menu_section_id: section === NO_SECTION ? null : section,
-                ...(item.item_type === "coffee"
-                  ? { coffee_id: source, recipe_id: null }
-                  : { recipe_id: source, coffee_id: null }),
-              });
-              onDone();
-            } finally {
-              setBusy(false);
-            }
+            const saved = await run(
+              () =>
+                updateMenuItem(item.id, {
+                  public_name: name.trim(),
+                  public_description: description.trim() === "" ? null : description.trim(),
+                  is_on_menu: onMenu,
+                  menu_section_id: section === NO_SECTION ? null : section,
+                  ...(item.item_type === "coffee"
+                    ? { coffee_id: source, recipe_id: null }
+                    : { recipe_id: source, coffee_id: null }),
+                }),
+              "Could not save that item.",
+            );
+            setBusy(false);
+            if (saved) onDone();
           }}
         >
           Save
