@@ -7,10 +7,31 @@ import {
   Coffee,
   Eye,
   GlassWater,
+  GripVertical,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import type { MenuItem, MenuItemType, MenuSection } from "@/lib/db-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,14 +48,15 @@ import {
 import { toast } from "sonner";
 import { ActionButton } from "@/components/action-button";
 import { Logo } from "@/components/logo";
+import { cn } from "@/lib/utils";
 import {
   createMenuItem,
   createMenuSection,
   deleteMenuItem,
   deleteMenuSection,
-  moveMenuItem,
   moveMenuSection,
   renameMenuSection,
+  setMenuOrder,
   updateMenuItem,
 } from "../actions";
 
@@ -62,6 +84,20 @@ async function run(fn: () => Promise<unknown>, failure: string) {
 }
 
 type Group = { section: MenuSection | null; items: MenuItem[] };
+
+/** Droppable id for the trailing "Everything else" bucket, which has no section row. */
+const UNSECTIONED = "__unsectioned__";
+
+/**
+ * Which container an item is displayed in. An item pointing at a section that no longer exists
+ * counts as unsectioned, matching groupItems — otherwise a stale pointer would make the item
+ * vanish from the rebuilt order instead of falling into the bucket.
+ */
+function containerOf(item: MenuItem, sections: MenuSection[]): string {
+  const id = item.menu_section_id;
+  if (!id) return UNSECTIONED;
+  return sections.some((s) => s.id === id) ? id : UNSECTIONED;
+}
 
 /**
  * Items grouped the way the public menu groups them: sections in the admin's order, then the
@@ -100,8 +136,92 @@ export function MenuBuilder({
   const [sourceId, setSourceId] = useState<string>("");
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  // Drag is optimistic: the list reorders under the finger and the write follows.
+  //
+  // `items` arrives fresh on every server render, so the local copy has to resynchronise to
+  // server truth after each save — and after a FAILED one, which is how a rejected reorder
+  // snaps back. This is React's adjust-state-during-render pattern rather than an effect:
+  // setState inside useEffect would cascade an extra render pass on every server update, and
+  // the lint rule rightly rejects it.
+  const [ordered, setOrdered] = useState(items);
+  const [syncedTo, setSyncedTo] = useState(items);
+  if (syncedTo !== items) {
+    setSyncedTo(items);
+    setOrdered(items);
+  }
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    // A few pixels of movement before a drag starts, so tapping the buttons on a row still
+    // registers as a tap rather than the beginning of a drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
   const options = adding === "coffee" ? coffees : specialties;
-  const groups = groupItems(items, sections);
+  const groups = groupItems(ordered, sections);
+  const containerIds = [...sections.map((sec) => sec.id), UNSECTIONED];
+
+  /**
+   * Resolves the drop into a whole new list, then persists every position in one call.
+   *
+   * `over` is either another item (drop between rows) or a container (drop into an empty
+   * section). Positions are recomputed across the entire menu rather than patched locally,
+   * because section order participates in the final sequence — a local patch would leave two
+   * sections interleaved.
+   */
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    setDraggingId(null);
+    if (!over || active.id === over.id) return;
+
+    const moving = ordered.find((i) => i.id === active.id);
+    if (!moving) return;
+
+    const overItem = ordered.find((i) => i.id === over.id);
+    const target = overItem ? containerOf(overItem, sections) : String(over.id);
+    if (!containerIds.includes(target)) return;
+
+    const without = ordered.filter((i) => i.id !== active.id);
+    const targetList = without.filter((i) => containerOf(i, sections) === target);
+    const index = overItem
+      ? Math.max(0, targetList.findIndex((i) => i.id === overItem.id))
+      : targetList.length;
+
+    const next: MenuItem[] = [];
+    for (const cid of containerIds) {
+      const list = without.filter((i) => containerOf(i, sections) === cid);
+      if (cid === target) {
+        list.splice(index, 0, {
+          ...moving,
+          menu_section_id: cid === UNSECTIONED ? null : cid,
+        });
+      }
+      // Normalise as we go: an item in the bucket because its section was deleted gets its
+      // stale pointer cleared rather than carried forward.
+      for (const it of list) {
+        next.push({ ...it, menu_section_id: cid === UNSECTIONED ? null : cid });
+      }
+    }
+
+    setOrdered(next);
+    void (async () => {
+      const saved = await run(
+        () =>
+          setMenuOrder(
+            next.map((it, i) => ({
+              id: it.id,
+              position: i + 1,
+              menu_section_id: it.menu_section_id,
+            })),
+          ),
+        "Could not save the new order.",
+      );
+      // Put the list back the way the server still has it, so what is on screen is never a
+      // reorder that did not actually persist.
+      if (!saved) setOrdered(items);
+    })();
+  }
 
   return (
     <div className="flex max-w-[var(--detail-measure)] flex-col gap-6">
@@ -141,7 +261,7 @@ export function MenuBuilder({
         <MenuPreview groups={groups} />
       ) : (
         <>
-          <SectionManager sections={sections} items={items} />
+          <SectionManager sections={sections} items={ordered} />
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -182,45 +302,70 @@ export function MenuBuilder({
             />
           )}
 
-          {items.length === 0 ? (
+          {ordered.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
               Nothing on the menu yet.
             </p>
           ) : (
-            <div className="flex flex-col gap-6">
-              {groups.map((g) => (
-                <section key={g.section?.id ?? "unsectioned"} className="flex flex-col gap-2">
-                  <h2 className="eyebrow">{g.section?.name ?? "Everything else"}</h2>
-                  {g.items.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nothing in this section yet.</p>
-                  ) : (
-                    <ul className="flex flex-col gap-3">
-                      {g.items.map((item, i) => (
-                        <li key={item.id}>
-                          {editingId === item.id ? (
-                            <EditPanel
-                              item={item}
-                              sections={sections}
-                              options={item.item_type === "coffee" ? coffees : specialties}
-                              onDone={() => setEditingId(null)}
-                            />
-                          ) : (
-                            <ReadRow
+            <DndContext
+              sensors={sensors}
+              // closestCorners, not closestCenter: with several lists stacked vertically it is
+              // what reliably picks the list the pointer is actually over.
+              collisionDetection={closestCorners}
+              modifiers={[restrictToVerticalAxis]}
+              onDragStart={(e: DragStartEvent) => setDraggingId(String(e.active.id))}
+              onDragCancel={() => setDraggingId(null)}
+              onDragEnd={handleDragEnd}
+            >
+              <div className="flex flex-col gap-6">
+                {groups.map((g) => {
+                  const containerId = g.section?.id ?? UNSECTIONED;
+                  return (
+                    <section key={containerId} className="flex flex-col gap-2">
+                      <h2 className="eyebrow">{g.section?.name ?? "Everything else"}</h2>
+                      <SortableContext
+                        id={containerId}
+                        items={g.items.map((i) => i.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        <GroupDropZone id={containerId} empty={g.items.length === 0}>
+                          {g.items.map((item) => (
+                            <SortableRow
+                              key={item.id}
                               item={item}
                               sections={sections}
                               sourceLabel={sourceLabels[item.id]}
-                              isFirst={i === 0}
-                              isLast={i === g.items.length - 1}
+                              editing={editingId === item.id}
                               onEdit={() => setEditingId(item.id)}
+                              editPanel={
+                                <EditPanel
+                                  item={item}
+                                  sections={sections}
+                                  options={item.item_type === "coffee" ? coffees : specialties}
+                                  onDone={() => setEditingId(null)}
+                                />
+                              }
                             />
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              ))}
-            </div>
+                          ))}
+                        </GroupDropZone>
+                      </SortableContext>
+                    </section>
+                  );
+                })}
+              </div>
+
+              {/* What follows the finger. Without it the row only shifts on drop, which reads
+                  as nothing happening on a touch screen. */}
+              <DragOverlay>
+                {draggingId ? (
+                  <div className="rounded-lg border border-primary bg-card p-4 shadow-md">
+                    <span className="font-medium text-heading">
+                      {ordered.find((i) => i.id === draggingId)?.public_name}
+                    </span>
+                  </div>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
           )}
         </>
       )}
@@ -590,26 +735,131 @@ function AddPanel({
   );
 }
 
+/**
+ * A section's drop target. It must be droppable in its own right, not merely a SortableContext,
+ * or an EMPTY section could never receive anything — there would be no row inside it to drop
+ * onto, which is exactly the case when you have just created one.
+ */
+function GroupDropZone({
+  id,
+  empty,
+  children,
+}: {
+  id: string;
+  empty: boolean;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id });
+
+  return (
+    <ul
+      ref={setNodeRef}
+      className={cn(
+        "flex list-none flex-col gap-3 rounded-lg transition-colors",
+        empty && "min-h-20 items-center justify-center border border-dashed border-[var(--slate-300)] bg-surface-sunken",
+        isOver && "bg-surface-selected",
+      )}
+    >
+      {empty ? (
+        <li className="list-none px-4 py-6 text-sm text-muted-foreground">
+          Drag an item here.
+        </li>
+      ) : (
+        children
+      )}
+    </ul>
+  );
+}
+
+/**
+ * One draggable row. The grip is the only drag activator: making the whole row draggable would
+ * fight every button and select inside it, and on a touch screen there would be no way to
+ * scroll the page past a long menu.
+ */
+function SortableRow({
+  item,
+  sections,
+  sourceLabel,
+  editing,
+  onEdit,
+  editPanel,
+}: {
+  item: MenuItem;
+  sections: MenuSection[];
+  sourceLabel: string;
+  editing: boolean;
+  onEdit: () => void;
+  editPanel: React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: item.id, disabled: editing });
+
+  const handle = (
+    <button
+      type="button"
+      ref={setActivatorNodeRef}
+      {...attributes}
+      {...listeners}
+      aria-label={`Reorder ${item.public_name}`}
+      title="Drag to reorder, or move between sections"
+      // touch-action: none is required, not cosmetic: without it iOS Safari claims the gesture
+      // for scrolling and the drag never starts. This app is iPad-first, so that is the case
+      // that matters most.
+      style={{ touchAction: "none" }}
+      className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-heading active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <GripVertical className="size-4" />
+    </button>
+  );
+
+  return (
+    <li
+      ref={setNodeRef}
+      // Translate only — CSS.Transform would also scale the row to the drop target's size.
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("list-none", isDragging && "relative z-10 opacity-50")}
+    >
+      {editing ? (
+        editPanel
+      ) : (
+        <ReadRow
+          item={item}
+          sections={sections}
+          sourceLabel={sourceLabel}
+          handle={handle}
+          onEdit={onEdit}
+        />
+      )}
+    </li>
+  );
+}
+
 function ReadRow({
   item,
   sections,
   sourceLabel,
-  isFirst,
-  isLast,
+  handle,
   onEdit,
 }: {
   item: MenuItem;
   sections: MenuSection[];
   sourceLabel: string;
-  isFirst: boolean;
-  isLast: boolean;
+  handle: React.ReactNode;
   onEdit: () => void;
 }) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card p-4">
-      <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4">
+      {handle}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-heading">{item.public_name}</span>
           <Badge variant="secondary">
@@ -652,25 +902,6 @@ function ReadRow({
             </SelectContent>
           </Select>
         )}
-        {/* Reordering is within the section — a move never jumps a section boundary. */}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={isFirst || busy}
-          aria-label="Move up"
-          onClick={() => run(() => moveMenuItem(item.id, -1), "Could not reorder.")}
-        >
-          <ArrowUp />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={isLast || busy}
-          aria-label="Move down"
-          onClick={() => run(() => moveMenuItem(item.id, 1), "Could not reorder.")}
-        >
-          <ArrowDown />
-        </Button>
         <Button variant="outline" size="sm" onClick={onEdit}>
           <Pencil />
           Edit

@@ -137,34 +137,21 @@ export async function deleteMenuItem(id: string) {
 }
 
 /**
- * Swaps `position` with the neighbour above/below WITHIN THE SAME SECTION — reordering is a
- * within-section operation now, so a move must not jump an item across a section boundary.
+ * Writes a whole new menu order — what drag-and-drop produces.
+ *
+ * Replaces the old neighbour-swap: a drag can move an item anywhere, including into another
+ * section, so the client sends the complete resulting sequence. It goes through the
+ * set_menu_order RPC rather than a loop of UPDATEs so the whole reorder lands in ONE
+ * transaction; a half-applied reorder would leave the menu in an order nobody chose.
  */
-export async function moveMenuItem(id: string, direction: -1 | 1) {
+export async function setMenuOrder(
+  rows: { id: string; position: number; menu_section_id: string | null }[],
+) {
   await requireAdmin();
+  if (rows.length === 0) return;
   const supabase = await createClient();
-  const { data: rows } = await supabase
-    .from("menu_items")
-    .select("id, position, menu_section_id")
-    .order("position", { ascending: true, nullsFirst: false });
-
-  const all = rows ?? [];
-  const self = all.find((r) => r.id === id);
-  if (!self) return;
-
-  const siblings = all.filter((r) => r.menu_section_id === self.menu_section_id);
-  const i = siblings.findIndex((r) => r.id === id);
-  const j = i + direction;
-  if (i === -1 || j < 0 || j >= siblings.length) return;
-
-  const a = siblings[i];
-  const b = siblings[j];
-  // Fall back to list order when a row has no position yet; two rows can otherwise both be
-  // null and the swap would be a no-op.
-  const aPos = a.position ?? all.findIndex((r) => r.id === a.id) + 1;
-  const bPos = b.position ?? all.findIndex((r) => r.id === b.id) + 1;
-  await supabase.from("menu_items").update({ position: bPos }).eq("id", a.id);
-  await supabase.from("menu_items").update({ position: aPos }).eq("id", b.id);
+  const { error } = await supabase.rpc("set_menu_order", { p_items: rows });
+  if (error) throw new Error(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }

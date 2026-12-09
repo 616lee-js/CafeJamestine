@@ -106,6 +106,11 @@ for (const fn of ["public_menu", "ordering_open", "place_order", "keep_alive_pin
 const adm = byName.get("is_admin");
 ok(adm && !adm.anon && adm.auth, "is_admin() stays authenticated-only");
 
+// Admin-only RPCs: reachable by a signed-in admin, never by an anonymous visitor. set_menu_order
+// rewrites the whole menu order, so anon holding EXECUTE on it would be a defacement vector.
+const order = byName.get("set_menu_order");
+ok(order && !order.anon && order.auth, "set_menu_order() is authenticated-only, never anon");
+
 // THE INVARIANT that replaces the default-privileges fix Postgres will not apply for functions
 // (see 0025). proacl IS NULL means "built-in default", and the built-in default for a function
 // grants EXECUTE to PUBLIC — so any NULL here is a function the whole internet can call. Every
