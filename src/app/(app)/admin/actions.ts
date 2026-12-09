@@ -8,12 +8,80 @@ import type { MenuItemType, OrderStatus } from "@/lib/db-types";
 // Every action re-checks admin. RLS would refuse anyway (policies are written against
 // public.is_admin()), but this turns a silent no-op into a clean redirect.
 
-// ---- Menu ------------------------------------------------------------------------------------
+// ---- Menu sections ---------------------------------------------------------------------------
+
+export async function createMenuSection(name: string) {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { data: last } = await supabase
+    .from("menu_sections")
+    .select("position")
+    .order("position", { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { error } = await supabase
+    .from("menu_sections")
+    .insert({ name: name.trim(), position: (last?.position ?? 0) + 1 });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/menu");
+  revalidatePath("/menu");
+}
+
+export async function renameMenuSection(id: string, name: string) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("menu_sections")
+    .update({ name: name.trim() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/menu");
+  revalidatePath("/menu");
+}
+
+/** Swaps `position` with the neighbour above/below — same approach as the item reorder. */
+export async function moveMenuSection(id: string, direction: -1 | 1) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("menu_sections")
+    .select("id, position")
+    .order("position", { ascending: true, nullsFirst: false });
+  const list = rows ?? [];
+  const i = list.findIndex((r) => r.id === id);
+  const j = i + direction;
+  if (i === -1 || j < 0 || j >= list.length) return;
+
+  const a = list[i];
+  const b = list[j];
+  await supabase.from("menu_sections").update({ position: b.position ?? j + 1 }).eq("id", a.id);
+  await supabase.from("menu_sections").update({ position: a.position ?? i + 1 }).eq("id", b.id);
+  revalidatePath("/admin/menu");
+  revalidatePath("/menu");
+}
+
+/**
+ * Deleting a section never deletes its items — the FK is ON DELETE SET NULL, so they fall back
+ * to the uncategorized bucket and stay on the menu.
+ */
+export async function deleteMenuSection(id: string) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("menu_sections").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/menu");
+  revalidatePath("/menu");
+}
+
+// ---- Menu items ------------------------------------------------------------------------------
 
 export async function createMenuItem(
   itemType: MenuItemType,
   sourceId: string,
   publicName: string,
+  menuSectionId: string | null = null,
 ) {
   await requireAdmin();
   const supabase = await createClient();
@@ -32,10 +100,12 @@ export async function createMenuItem(
     coffee_id: itemType === "coffee" ? sourceId : null,
     recipe_id: itemType === "specialty" ? sourceId : null,
     public_name: publicName,
+    menu_section_id: menuSectionId,
     position,
   });
   if (error) throw new Error(error.message);
   revalidatePath("/admin/menu");
+  revalidatePath("/menu");
 }
 
 export async function updateMenuItem(
@@ -46,6 +116,7 @@ export async function updateMenuItem(
     is_on_menu?: boolean;
     coffee_id?: string | null;
     recipe_id?: string | null;
+    menu_section_id?: string | null;
   },
 ) {
   await requireAdmin();
@@ -65,61 +136,160 @@ export async function deleteMenuItem(id: string) {
   revalidatePath("/menu");
 }
 
-/** Swaps `position` with the neighbour above/below — same approach as steps-editor. */
+/**
+ * Swaps `position` with the neighbour above/below WITHIN THE SAME SECTION — reordering is a
+ * within-section operation now, so a move must not jump an item across a section boundary.
+ */
 export async function moveMenuItem(id: string, direction: -1 | 1) {
   await requireAdmin();
   const supabase = await createClient();
   const { data: rows } = await supabase
     .from("menu_items")
-    .select("id, position")
+    .select("id, position, menu_section_id")
     .order("position", { ascending: true, nullsFirst: false });
-  const list = rows ?? [];
-  const i = list.findIndex((r) => r.id === id);
-  const j = i + direction;
-  if (i === -1 || j < 0 || j >= list.length) return;
 
-  const a = list[i];
-  const b = list[j];
-  await supabase.from("menu_items").update({ position: b.position ?? j + 1 }).eq("id", a.id);
-  await supabase.from("menu_items").update({ position: a.position ?? i + 1 }).eq("id", b.id);
+  const all = rows ?? [];
+  const self = all.find((r) => r.id === id);
+  if (!self) return;
+
+  const siblings = all.filter((r) => r.menu_section_id === self.menu_section_id);
+  const i = siblings.findIndex((r) => r.id === id);
+  const j = i + direction;
+  if (i === -1 || j < 0 || j >= siblings.length) return;
+
+  const a = siblings[i];
+  const b = siblings[j];
+  // Fall back to list order when a row has no position yet; two rows can otherwise both be
+  // null and the swap would be a no-op.
+  const aPos = a.position ?? all.findIndex((r) => r.id === a.id) + 1;
+  const bPos = b.position ?? all.findIndex((r) => r.id === b.id) + 1;
+  await supabase.from("menu_items").update({ position: bPos }).eq("id", a.id);
+  await supabase.from("menu_items").update({ position: aPos }).eq("id", b.id);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
 
-// ---- Home-café session -----------------------------------------------------------------------
+// ---- Home-café session lifecycle -------------------------------------------------------------
+//
+// planned -> active -> ended, with reactivation back to active.
+//
+// `scheduled_at` is planning metadata and ENFORCES NOTHING. A session does not open when its
+// time arrives and does not close when its time lapses; running long past the estimate keeps it
+// active. Every transition below is an explicit admin action, deliberately.
 
-export async function createHomeCafeSession(name: string | null) {
+export async function createHomeCafeSession(name: string | null, scheduledAt: string | null) {
   await requireAdmin();
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("home_cafe_sessions")
-    .insert({ name: name && name.trim() !== "" ? name.trim() : null });
+  const { error } = await supabase.from("home_cafe_sessions").insert({
+    name: name && name.trim() !== "" ? name.trim() : null,
+    scheduled_at: scheduledAt && scheduledAt !== "" ? new Date(scheduledAt).toISOString() : null,
+    status: "planned",
+  });
   if (error) throw new Error(error.message);
   revalidatePath("/admin/orders");
 }
 
-export async function setSessionActive(id: string, active: boolean) {
+export async function updateHomeCafeSession(
+  id: string,
+  patch: { name?: string | null; scheduled_at?: string | null },
+) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("home_cafe_sessions")
+    .update({
+      ...(patch.name !== undefined
+        ? { name: patch.name && patch.name.trim() !== "" ? patch.name.trim() : null }
+        : {}),
+      ...(patch.scheduled_at !== undefined
+        ? {
+            scheduled_at:
+              patch.scheduled_at && patch.scheduled_at !== ""
+                ? new Date(patch.scheduled_at).toISOString()
+                : null,
+          }
+        : {}),
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/orders");
+}
+
+/**
+ * Activate a planned session, or reactivate an ended one — its orders stay intact either way.
+ *
+ * Refuses while another session is active rather than quietly closing it. Auto-ending the
+ * incumbent would be an automatic state change, and the whole point of this lifecycle is that
+ * only the admin ends a sitting. The partial unique index is the backstop; this is the message.
+ */
+export async function activateHomeCafeSession(id: string) {
   await requireAdmin();
   const supabase = await createClient();
 
-  if (active) {
-    // Deactivate first: a partial unique index allows only one is_active = true row, so
-    // activating before clearing the incumbent would collide.
-    const { error: clearErr } = await supabase
-      .from("home_cafe_sessions")
-      .update({ is_active: false, ended_at: new Date().toISOString() })
-      .eq("is_active", true);
-    if (clearErr) throw new Error(clearErr.message);
+  const { data: incumbent } = await supabase
+    .from("home_cafe_sessions")
+    .select("id, name")
+    .eq("status", "active")
+    .maybeSingle();
+  if (incumbent && incumbent.id !== id) {
+    throw new Error(
+      `“${incumbent.name ?? "Untitled session"}” is still taking orders. End it first.`,
+    );
   }
+
+  const { data: row } = await supabase
+    .from("home_cafe_sessions")
+    .select("started_at")
+    .eq("id", id)
+    .maybeSingle();
 
   const { error } = await supabase
     .from("home_cafe_sessions")
-    .update(
-      active
-        ? { is_active: true, started_at: new Date().toISOString(), ended_at: null }
-        : { is_active: false, ended_at: new Date().toISOString() },
-    )
+    .update({
+      status: "active",
+      ended_at: null,
+      // started_at means "first opened" and survives reactivation.
+      ...(row?.started_at ? {} : { started_at: new Date().toISOString() }),
+    })
     .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/orders");
+  revalidatePath("/menu");
+}
+
+/** Ending stops new orders. The orders already placed stay viewable under this session. */
+export async function endHomeCafeSession(id: string) {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("home_cafe_sessions")
+    .update({ status: "ended", ended_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin/orders");
+  revalidatePath("/menu");
+}
+
+/**
+ * Only for clearing a mistaken plan: refuses once any order exists, so a sitting's history can
+ * never be deleted out from under its orders. (orders.home_cafe_session_id is ON DELETE
+ * RESTRICT, so the database would refuse too — this is the readable version.)
+ */
+export async function deleteHomeCafeSession(id: string) {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { count } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("home_cafe_session_id", id);
+  if ((count ?? 0) > 0) {
+    throw new Error(
+      `This session has ${count} order${count === 1 ? "" : "s"}. End it instead — its history is kept.`,
+    );
+  }
+
+  const { error } = await supabase.from("home_cafe_sessions").delete().eq("id", id);
   if (error) throw new Error(error.message);
   revalidatePath("/admin/orders");
   revalidatePath("/menu");

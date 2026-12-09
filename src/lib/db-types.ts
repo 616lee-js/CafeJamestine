@@ -233,13 +233,35 @@ export interface Profile {
   updated_at: string;
 }
 
+/**
+ * planned -> active -> ended, with reactivation back to active allowed.
+ *
+ * `scheduled_at` is an ESTIMATE and never drives this value: a session does not open when its
+ * time arrives, nor close when its time lapses. Only an admin action moves it.
+ */
+export type CafeSessionStatus = "planned" | "active" | "ended";
+export const CAFE_SESSION_STATUSES: CafeSessionStatus[] = ["planned", "active", "ended"];
+
 export interface HomeCafeSession {
   id: string;
   user_id: string;
   name: string | null;
-  is_active: boolean;
+  status: CafeSessionStatus;
+  /** When the sitting is INTENDED to happen. Planning metadata only — enforces nothing. */
+  scheduled_at: string | null;
+  /** First activation. Preserved across reactivation. */
   started_at: string | null;
   ended_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Admin-defined menu grouping. Presentation only — unrelated to item_type. */
+export interface MenuSection {
+  id: string;
+  user_id: string;
+  name: string;
+  position: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -255,6 +277,8 @@ export interface MenuItem {
   public_name: string;
   public_description: string | null;
   position: number | null;
+  /** Null = uncategorized; renders in the trailing "Everything else" bucket. */
+  menu_section_id: string | null;
   /** Presence on the menu IS availability — there is no separate sold-out state. */
   is_on_menu: boolean;
   created_at: string;
@@ -268,6 +292,9 @@ export interface PublicMenuItem {
   public_name: string;
   public_description: string | null;
   position: number | null;
+  /** The section's NAME, not its id — no internal identifier crosses the anon boundary. */
+  section_name: string | null;
+  section_position: number | null;
 }
 
 export interface Order {

@@ -121,27 +121,47 @@ export function MenuBoard({
     );
   }
 
+  // public_menu() already returns the items in section order, unsectioned ones last, so the
+  // groups are consecutive runs — no sorting here, and no section id needed to build them.
+  const groups: { name: string | null; items: PublicMenuItem[] }[] = [];
+  for (const item of items) {
+    const last = groups[groups.length - 1];
+    if (last && last.name === item.section_name) last.items.push(item);
+    else groups.push({ name: item.section_name, items: [item] });
+  }
+
   return (
-    <ul className="flex flex-col gap-3">
-      {items.map((item) => (
-        <li key={item.id}>
-          {orderingOpen ? (
-            <button
-              type="button"
-              onClick={() => setSelected(item)}
-              className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5 text-left shadow-sm transition-colors hover:bg-surface-selected"
-            >
-              <ItemText item={item} />
-              <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
-            </button>
-          ) : (
-            <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5">
-              <ItemText item={item} />
-            </div>
+    <div className="flex flex-col gap-8">
+      {groups.map((group, gi) => (
+        <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-3">
+          {group.name && (
+            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {group.name}
+            </h2>
           )}
-        </li>
+          <ul className="flex flex-col gap-3">
+            {group.items.map((item) => (
+              <li key={item.id}>
+                {orderingOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelected(item)}
+                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5 text-left shadow-sm transition-colors hover:bg-surface-selected"
+                  >
+                    <ItemText item={item} />
+                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                  </button>
+                ) : (
+                  <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5">
+                    <ItemText item={item} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
