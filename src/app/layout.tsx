@@ -59,7 +59,8 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}
-        {/* Root-level so it reaches every page — the (app) group would miss brew mode and auth. */}
+        {/* Root-level so it reaches every signed-in page, brew mode included (outside the (app)
+            group). It renders nothing for signed-out visitors. */}
         <FeedbackWidget />
       </body>
     </html>

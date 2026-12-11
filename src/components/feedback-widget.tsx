@@ -16,11 +16,16 @@ const KIND_LABELS: Record<FeedbackKind, string> = {
   request: "Request",
 };
 
-// Mounted from the root layout so it is present on every page — including brew mode and the
-// signed-out auth screens. Anonymous submissions are allowed; user_id fills itself from the
-// column's auth.uid() default, so one code path covers signed-in and signed-out.
+// Mounted from the root layout so it reaches every signed-in page, brew mode included (which sits
+// outside the (app) group). It renders NOTHING for signed-out visitors: the public pages — the
+// landing page, /menu, sign-in — never show it.
+//
+// Sign-in state is read in the browser rather than on the server, so the public pages stay
+// static instead of every page looking the user up. This is a display decision, not access
+// control; what the database accepts is decided by the feedback table's policies.
 export function FeedbackWidget() {
   const pathname = usePathname();
+  const [signedIn, setSignedIn] = useState(false);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [body, setBody] = useState("");
@@ -37,6 +42,32 @@ export function FeedbackWidget() {
     return () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
+  }, []);
+
+  // Sign-in and sign-out happen in Server Actions, which set the session cookie and then
+  // navigate — the browser client never receives an auth event for them, and this widget (in the
+  // root layout) never remounts. So the session is re-read on every navigation; the
+  // subscription covers changes made in the browser itself (e.g. a token refresh or expiry).
+  useEffect(() => {
+    let cancelled = false;
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setSignedIn(!!data.session);
+        if (!data.session) setOpen(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const { data: sub } = createClient().auth.onAuthStateChange((_event, session) => {
+      setSignedIn(!!session);
+      if (!session) setOpen(false);
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   // Esc closes, matching the dialog convention.
@@ -79,6 +110,8 @@ export function FeedbackWidget() {
       reset();
     }, 1400);
   }
+
+  if (!signedIn) return null;
 
   return (
     <div
