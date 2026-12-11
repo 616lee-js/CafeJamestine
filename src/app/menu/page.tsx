@@ -40,7 +40,7 @@ export default async function PublicMenuPage() {
         <Logo size={36} className="sm:hidden" />
         <Logo size={56} className="hidden sm:block" />
         <h1 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h1>
-        <p className="text-sm text-muted-foreground sm:text-base">
+        <p className="text-base text-muted-foreground sm:text-lg">
           {unreachable
             ? "We're having trouble loading the menu."
             : orderingOpen

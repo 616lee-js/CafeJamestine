@@ -191,10 +191,12 @@ export function MenuBoard({
             </select>
             <span
               aria-hidden
-              className="inline-flex min-h-11 min-w-56 max-w-full items-center justify-center gap-2 rounded-lg bg-surface-selected px-5 py-1.5 font-display text-lg font-semibold tracking-snug text-heading transition-colors peer-hover:bg-[var(--lavender-100)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
+              // Label centred; the chevron sits on the right edge. Equal padding both sides
+              // (room for the chevron) keeps the label truly centred.
+              className="relative inline-flex min-h-11 min-w-56 max-w-full items-center justify-center rounded-lg bg-surface-selected px-10 py-1.5 font-display text-lg font-semibold tracking-snug text-heading transition-colors peer-hover:bg-[var(--lavender-100)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
             >
               <span className="truncate">{pickedLabel}</span>
-              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              <ChevronDown className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
             </span>
           </div>
         </div>
