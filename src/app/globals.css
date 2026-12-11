@@ -148,13 +148,23 @@
   --brew-measure: 60rem;
   --form-measure: 24rem;
 
+  /* Density (December 2026): one card/panel/list rhythm for the whole app. */
+  --card-pad: 1rem;      /* padding inside every card, bag card, order card */
+  --card-gap: 0.75rem;   /* gap between a card's header, body, footer */
+  --panel-pad: 1.25rem;  /* edit panels, dialogs, feedback panel */
+  --page-gap: 1.5rem;    /* vertical gap between sections of a view */
+  --list-gap: 0.5rem;    /* gap between rows/cards in a list or grid */
+  --brew-row: 2.25rem;   /* brew mode: one pour-step row */
+  --menu-col: 15rem;     /* public menu: min card column */
+  --thumb: 4rem;         /* entity photo thumbnail */
+
   /* Control heights. Touch is the default for anything that takes data. */
   --control-xs: 1.5rem;
   --control-sm: 2rem;
   --control-md: 2.25rem;
   --control-lg: 2.5rem;
   --control-touch: 2.75rem;
-  --control-hero: 3.5rem;
+  --control-hero: 3rem;
 
   --radius: 0.625rem;
   --ring-width: 3px;
@@ -187,35 +197,35 @@
 
   /* Interface scale */
   --text-xs: 0.75rem;
-  --text-xs--line-height: 1.05rem;
+  --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
-  --text-sm--line-height: 1.3rem;
+  --text-sm--line-height: 1.25rem;
   --text-base: 1rem;
-  --text-base--line-height: 1.55rem;
+  --text-base--line-height: 1.5rem;
   --text-lg: 1.125rem;
-  --text-lg--line-height: 1.7rem;
-  --text-xl: 1.375rem;
-  --text-xl--line-height: 1.85rem;
-  --text-2xl: 1.625rem;
-  --text-2xl--line-height: 2rem;
-  --text-3xl: 2rem;
-  --text-3xl--line-height: 2.35rem;
-  --text-4xl: 2.5rem;
-  --text-4xl--line-height: 2.75rem;
-  --text-5xl: 3.5rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.5rem;
+  --text-3xl--line-height: 1.875rem;
+  --text-4xl: 1.75rem;
+  --text-4xl--line-height: 2.125rem;
+  --text-5xl: 2.25rem;
   --text-5xl--line-height: 1.05;
 
   /* Brew-mode scale — read from a mount at 1–2 ft. Brew mode only. */
-  --text-brew-label: 1rem;
-  --text-brew-label--line-height: 1.4rem;
-  --text-brew-step: 1.5rem;
-  --text-brew-step--line-height: 2rem;
-  --text-brew-time: 2rem;
-  --text-brew-time--line-height: 1.1;
-  --text-brew-title: 2.75rem;
-  --text-brew-title--line-height: 1.05;
-  --text-brew-value: 2.75rem;
-  --text-brew-value--line-height: 1.05;
+  --text-brew-label: 0.75rem;
+  --text-brew-label--line-height: 1rem;
+  --text-brew-step: 1rem;
+  --text-brew-step--line-height: 1.25rem;
+  --text-brew-time: 1.25rem;
+  --text-brew-time--line-height: 1;
+  --text-brew-title: 1.5rem;
+  --text-brew-title--line-height: 1.2;
+  --text-brew-value: 2rem;
+  --text-brew-value--line-height: 1.1;
 
   --tracking-tight: -0.025em;
   --tracking-snug: -0.015em;
