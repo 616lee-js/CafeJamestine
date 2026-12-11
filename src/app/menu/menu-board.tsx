@@ -169,7 +169,7 @@ export function MenuBoard({
               aria-label="Menu section"
               value={picked}
               onChange={(e) => choose(e.target.value)}
-              className="h-11 w-full appearance-none rounded-full border border-border bg-card pr-10 pl-4 text-base font-medium text-heading focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="h-11 w-full appearance-none rounded-xl border border-border bg-card pr-10 pl-4 text-base font-medium text-heading focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <option value={SHOW_ALL}>All</option>
               {groups.map((g) => (
