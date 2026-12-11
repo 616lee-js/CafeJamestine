@@ -22,7 +22,7 @@ export function SplitPane({
   const detailSelected = pathname !== basePath && pathname.startsWith(`${basePath}/`);
 
   return (
-    <div className="flex flex-col gap-6 min-[60rem]:flex-row min-[60rem]:items-start min-[60rem]:gap-8">
+    <div className="flex flex-col gap-6 min-[60rem]:flex-row min-[60rem]:items-start min-[60rem]:gap-6">
       <div
         className={cn(
           "w-full shrink-0 min-[60rem]:w-[var(--list-pane)]",

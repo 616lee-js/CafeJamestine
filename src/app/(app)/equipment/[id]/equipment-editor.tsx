@@ -143,7 +143,7 @@ export function EquipmentEditor({
             <ViewRow label="Price" value={row.price != null ? formatMoney(row.price) : undefined} />
             <ViewRow label="Acquired" value={row.acquired_on} />
           </div>
-          <ViewRow label="Notes" value={row.notes} />
+          <ViewRow label="Notes" value={row.notes} prose />
         </div>
       ) : (
         <EditPanel onCancel={cancel} onSave={save} saving={busy}>

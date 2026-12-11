@@ -27,7 +27,7 @@ export function Logo({
 // Mark + name. Gap is roughly 0.4× the mark's width, per the brand guidance.
 export function Lockup({
   size = 22,
-  textClassName = "text-lg",
+  textClassName = "text-base",
   reversed = false,
 }: {
   size?: number;

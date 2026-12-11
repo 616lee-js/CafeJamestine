@@ -104,7 +104,7 @@ export function IngredientsEditor({
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+          <h2 className="font-display text-base font-semibold tracking-snug text-heading">
             Ingredients
           </h2>
           {showMultiplier && items.length > 0 && (
@@ -129,7 +129,7 @@ export function IngredientsEditor({
                 key={i.id}
                 className={
                   big
-                    ? "flex justify-between gap-4 rounded-lg border border-border bg-card px-5 py-3 text-brew-step"
+                    ? "flex justify-between gap-4 rounded-lg border border-border bg-card px-3 py-2 text-sm"
                     : "flex justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm"
                 }
               >
@@ -157,7 +157,7 @@ export function IngredientsEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Ingredients</h2>
+        <h2 className="text-base font-semibold">Ingredients</h2>
         <Button size="sm" variant="outline" onClick={addItem}>
           <Plus className="size-4" />
           Add ingredient
@@ -203,7 +203,7 @@ function IngredientRow({
   const [qty, setQty] = useState(item.quantity?.toString() ?? "");
 
   return (
-    <li className="flex items-start gap-2 rounded-lg border border-border p-2">
+    <li className="flex items-start gap-2 rounded-lg border border-border px-3 py-2">
       <div className="flex flex-col">
         <Button type="button" variant="ghost" size="icon" className="size-6" disabled={index === 0} onClick={() => onMove(index, -1)} aria-label="Move up">
           <ArrowUp className="size-3.5" />

@@ -16,10 +16,10 @@ export function AuthShell({
       <div className="hidden flex-1 items-center justify-center bg-surface-brand min-[64rem]:flex">
         <Logo size={220} reversed />
       </div>
-      <div className="flex flex-1 items-center justify-center px-6 py-12">
-        <div className="flex w-full max-w-[var(--form-measure)] flex-col gap-6">
+      <div className="flex flex-1 items-center justify-center px-6 py-10">
+        <div className="flex w-full max-w-[var(--form-measure)] flex-col gap-5">
           <Lockup size={34} textClassName="text-xl" />
-          <h1 className="text-3xl">{title}</h1>
+          <h1 className="text-2xl">{title}</h1>
           {children}
           <p className="text-center text-sm text-muted-foreground">{footer}</p>
         </div>

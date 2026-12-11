@@ -126,28 +126,29 @@ export function StepsEditor({
             </table>
           </div>
         ) : (
-          // Specialty prose steps render as an ordered list; the Make phase reads it at
-          // doing-distance, so the index and description take brew mode's scale there.
+          // Specialty prose steps render as an ordered list. The Make phase reads it at
+          // doing-distance, at BrewStep's numbers (20px index, 16px text) — but at natural
+          // height, not BrewStep's fixed row: prose instructions must never be clamped.
           <ol className="flex flex-col gap-2">
             {steps.map((s, i) => (
               <li
                 key={s.id}
                 className={
                   big
-                    ? "flex items-baseline gap-4 rounded-lg border border-border bg-card px-5 py-3"
+                    ? "flex items-baseline gap-4 rounded-lg border border-border bg-card px-3 py-2"
                     : "rounded-lg border border-border bg-card px-3 py-2 text-sm"
                 }
               >
                 <span
                   className={
                     big
-                      ? "font-display text-brew-time font-semibold tabular-nums text-phase-brew"
-                      : "mr-2 font-medium text-muted-foreground"
+                      ? "font-display text-xl font-semibold tabular-nums text-phase-brew"
+                      : "mr-2 font-display text-base font-semibold"
                   }
                 >
                   {big ? i + 1 : `${i + 1}.`}
                 </span>
-                <span className={big ? "text-brew-step text-heading" : undefined}>
+                <span className={big ? "text-base text-heading" : undefined}>
                   {s.description}
                 </span>
               </li>
@@ -225,13 +226,13 @@ function StepRow({
   }
 
   return (
-    <li className="flex items-start gap-2 rounded-lg border border-border p-2">
+    <li className="flex items-start gap-2 rounded-lg border border-border px-3 py-2">
       <span className="mt-2 w-5 text-center text-sm text-muted-foreground">{index + 1}</span>
       <div className="flex flex-col">
-        <Button type="button" variant="ghost" size="icon" className="size-6" disabled={index === 0} onClick={() => onMove(index, -1)} aria-label="Move up">
+        <Button type="button" variant="ghost" size="icon" className="size-8" disabled={index === 0} onClick={() => onMove(index, -1)} aria-label="Move up">
           <ArrowUp className="size-3.5" />
         </Button>
-        <Button type="button" variant="ghost" size="icon" className="size-6" disabled={index === count - 1} onClick={() => onMove(index, 1)} aria-label="Move down">
+        <Button type="button" variant="ghost" size="icon" className="size-8" disabled={index === count - 1} onClick={() => onMove(index, 1)} aria-label="Move down">
           <ArrowDown className="size-3.5" />
         </Button>
       </div>
@@ -266,7 +267,7 @@ function StepRow({
         </div>
       </div>
       <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive" onClick={() => onDelete(step.id)} aria-label="Delete">
-        <Trash2 className="size-4" />
+        <Trash2 className="size-3.5" />
       </Button>
     </li>
   );

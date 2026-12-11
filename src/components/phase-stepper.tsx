@@ -51,7 +51,7 @@ export function PhaseStepper({
               <span
                 aria-hidden
                 className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-full border-2",
+                  "flex size-5 shrink-0 items-center justify-center rounded-full border-2",
                   committed && "text-white"
                 )}
                 style={{
@@ -59,12 +59,12 @@ export function PhaseStepper({
                   backgroundColor: committed ? ramp.color : "transparent",
                 }}
               >
-                {committed && <Check className="size-3.5" strokeWidth={3} />}
+                {committed && <Check className="size-3" strokeWidth={3} />}
               </span>
               <span
                 className={cn(
-                  "whitespace-nowrap text-base",
-                  active ? "font-semibold text-heading" : "font-medium text-muted-foreground"
+                  "whitespace-nowrap text-sm font-medium",
+                  active ? "text-heading" : "text-muted-foreground"
                 )}
               >
                 {ramp.label}
@@ -81,7 +81,7 @@ export function PhaseStepper({
               {i > 0 && (
                 <span
                   aria-hidden
-                  className="mx-1 h-0.5 w-8 shrink-0 opacity-55"
+                  className="mx-1 h-0.5 w-6 shrink-0 opacity-55"
                   style={{
                     background: `linear-gradient(to right, ${RAMP[steps[i - 1].key].color}, ${ramp.color})`,
                   }}

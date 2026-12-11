@@ -215,8 +215,8 @@ export function CoffeeDetail({
             </div>
           </div>
 
-          <ViewRow label="Flavor notes" value={row.flavor_notes} />
-          <ViewRow label="Other notes / description" value={row.notes} />
+          <ViewRow label="Flavor notes" value={row.flavor_notes} prose />
+          <ViewRow label="Other notes / description" value={row.notes} prose />
 
           {(row.salinity || row.humidity) && (
             <details className="rounded-lg border border-border bg-card p-3">

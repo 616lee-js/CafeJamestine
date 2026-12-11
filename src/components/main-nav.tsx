@@ -36,9 +36,9 @@ export function PrimaryNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-2 text-base transition-colors",
+              "flex h-8 items-center rounded-md px-3 text-sm transition-colors",
               active
-                ? "bg-surface-selected font-semibold text-link-hover"
+                ? "bg-surface-selected font-semibold text-heading"
                 : "font-medium text-muted-foreground hover:bg-muted hover:text-heading"
             )}
           >
@@ -72,9 +72,9 @@ export function SecondaryNav({ isAdmin = false }: { isAdmin?: boolean }) {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-2.5 py-1.5 text-sm transition-colors",
+              "flex h-8 items-center rounded-md px-3 text-sm transition-colors",
               active
-                ? "bg-surface-selected font-semibold text-link-hover"
+                ? "bg-surface-selected font-semibold text-heading"
                 : "font-medium text-muted-foreground hover:bg-muted hover:text-heading"
             )}
           >

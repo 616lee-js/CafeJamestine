@@ -216,7 +216,7 @@ export function RecipeDetail({
             <IngredientsEditor parentField="recipe_id" parentId={row.id} readOnly showMultiplier />
           )}
           <StepsEditor parentField="recipe_id" parentId={row.id} mode={row.recipe_type} readOnly />
-          <ViewRow label="Notes" value={row.notes} />
+          <ViewRow label="Notes" value={row.notes} prose />
           {/* Below the recipe itself. Filing it under coffees is a cataloguing act, not an
               edit, so it lives in the read view and writes as you go. */}
           <RecipeCoffeeLinks recipeId={row.id} links={coffeeLinks} />

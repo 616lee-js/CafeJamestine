@@ -89,7 +89,7 @@ export function RecipeCoffeeLinks({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+        <h2 className="text-base font-semibold text-heading">
           Coffees
         </h2>
         <span className="text-sm text-muted-foreground">

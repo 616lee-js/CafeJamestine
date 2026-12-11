@@ -279,7 +279,7 @@ export function SessionDetail({
         ) : (
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
             <ViewRow label="Total brew time" value={session.post_brew_total_time != null ? secondsToMMSS(session.post_brew_total_time) : undefined} />
-            <ViewRow label="Post-brew notes" value={session.post_brew_notes} />
+            <ViewRow label="Post-brew notes" value={session.post_brew_notes} prose />
           </div>
         ))}
 
@@ -295,7 +295,7 @@ export function SessionDetail({
               onCommit={(v) => save({ next_time_notes: v })}
             />
           ) : (
-            <ViewRow label="Next-time adjustments" value={session.next_time_notes} />
+            <ViewRow label="Next-time adjustments" value={session.next_time_notes} prose />
           )
         }
       />

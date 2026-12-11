@@ -125,10 +125,10 @@ export function FeedbackWidget() {
           ref={panelRef}
           role="dialog"
           aria-label="Send feedback"
-          className="flex w-[22rem] max-w-[calc(100vw-3rem)] flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-lg"
+          className="flex w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-lg"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+            <h2 className="text-lg font-semibold tracking-snug text-heading">
               Send feedback
             </h2>
             <Button
@@ -202,8 +202,8 @@ export function FeedbackWidget() {
         // indigo action per view, and this one is on every screen in the app.
         <Button
           variant="outline"
-          size="touch"
-          className="bg-card shadow-lg"
+          size="sm"
+          className="rounded-full bg-card shadow-md"
           onClick={() => setOpen(true)}
         >
           <MessageSquarePlus />

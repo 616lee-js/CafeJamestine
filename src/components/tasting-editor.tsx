@@ -109,7 +109,7 @@ export function TastingEditor({
   }
 
   return (
-    <div className="grid items-start gap-6 min-[60rem]:grid-cols-[20rem_1fr]">
+    <div className="grid items-start gap-4 min-[60rem]:grid-cols-[20rem_1fr]">
       {/* The forward-looking note. Editable: the shared lavender EditPanel (it autosaves, so
           no header); read-only: a plain card. */}
       {readOnly ? (
@@ -131,10 +131,10 @@ export function TastingEditor({
           return (
             <div
               key={c.id}
-              className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4"
+              className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4"
             >
               <div className="flex items-center justify-between gap-3">
-                <span className="text-base font-semibold text-heading">{c.display}</span>
+                <span className="text-sm font-medium text-heading">{c.display}</span>
                 <RatingControl
                   value={e.rating}
                   readOnly={readOnly}
@@ -161,10 +161,10 @@ export function TastingEditor({
 
         {/* Overall enjoyment closes the categories: one score, set directly, after the
             per-category read. */}
-        <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4">
+        <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4">
           {readOnly ? (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-base font-semibold text-heading">Overall enjoyment</span>
+              <span className="text-sm font-medium text-heading">Overall enjoyment</span>
               <span className="text-sm tabular-nums text-muted-foreground">
                 {overall != null ? `${overall}/10` : "—"}
               </span>

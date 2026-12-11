@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { secondsToMMSS, mmssToSeconds, roundMoney } from "@/lib/format";
 
@@ -33,15 +34,23 @@ export function Field({
 export function ViewRow({
   label,
   value,
+  prose = false,
 }: {
   label: string;
   value: React.ReactNode;
+  /** Free-text notes read at 16px; every other value is 14px. */
+  prose?: boolean;
 }) {
   if (value == null || value === "") return null;
   return (
     <div className="flex flex-col gap-0.5 py-1.5">
-      <span className="eyebrow">{label}</span>
-      <span className="whitespace-pre-wrap text-base text-heading tabular-nums">
+      <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span
+        className={cn(
+          "whitespace-pre-wrap text-heading tabular-nums",
+          prose ? "text-base" : "text-sm",
+        )}
+      >
         {value}
       </span>
     </div>

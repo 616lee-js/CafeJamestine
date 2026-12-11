@@ -15,7 +15,7 @@ export function ListRail({
   children: React.ReactNode;
 }) {
   return (
-    <aside className="flex flex-col gap-4 rounded-xl border border-border bg-surface-rail p-4 min-[60rem]:sticky min-[60rem]:top-6 min-[60rem]:max-h-[calc(100vh-var(--topbar-height)-var(--space-12))] min-[60rem]:overflow-y-auto">
+    <aside className="flex flex-col gap-3 rounded-xl border border-border bg-surface-rail p-3 min-[60rem]:sticky min-[60rem]:top-6 min-[60rem]:max-h-[calc(100vh-var(--topbar-height)-var(--space-12))] min-[60rem]:overflow-y-auto">
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-lg font-semibold tracking-snug text-heading">
           {title}
@@ -64,15 +64,15 @@ export function RailItem({
         href={href}
         aria-current={selected ? "true" : undefined}
         className={cn(
-          "flex items-center justify-between gap-2 rounded-md px-3 py-2 transition-colors",
+          "flex items-center justify-between gap-2 rounded-lg px-3 py-2 transition-colors",
           selected ? "bg-surface-selected" : "hover:bg-muted"
         )}
       >
         <span className="flex min-w-0 flex-col">
           <span
             className={cn(
-              "truncate text-sm",
-              selected ? "font-semibold text-heading" : "font-medium text-body"
+              "truncate text-sm font-semibold",
+              selected ? "text-heading" : "text-body"
             )}
           >
             {name}

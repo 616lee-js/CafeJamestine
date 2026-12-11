@@ -340,7 +340,7 @@ function BagCard({
                 <ViewRow label="Price" value={bag.price != null ? formatMoney(bag.price) : undefined} />
                 <ViewRow label="Total days rested" value={rested ?? undefined} />
               </div>
-              <ViewRow label="Notes" value={bag.notes} />
+              <ViewRow label="Notes" value={bag.notes} prose />
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" onClick={startEdit}>
                   <Pencil className="size-4" />

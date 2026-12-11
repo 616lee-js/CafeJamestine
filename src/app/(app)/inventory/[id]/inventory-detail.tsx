@@ -168,7 +168,7 @@ export function InventoryDetail({
             <ViewRow label="Purchased" value={row.purchased_on} />
             <ViewRow label="Best by" value={row.best_by} />
           </div>
-          <ViewRow label="Notes" value={row.notes} />
+          <ViewRow label="Notes" value={row.notes} prose />
         </div>
       ) : (
         <EditPanel
