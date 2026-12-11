@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PublicMenuItem } from "@/lib/db-types";
 import { Logo } from "@/components/logo";
-import { EmptyPanel } from "@/components/empty-panel";
 import { MenuBoard } from "./menu-board";
 
 export const dynamic = "force-dynamic";
@@ -34,13 +33,14 @@ export default async function PublicMenuPage() {
   const orderingOpen = !unreachable && openRes.data === true;
 
   return (
-    // Phone-first: most visitors arrive by scanning a code at the table. Wide enough (5xl) for
-    // the item grid to run 3-4 across on an iPad.
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 px-4 pt-6 pb-12 sm:px-6 sm:pt-8">
+    // Phone-first: most visitors arrive by scanning a code at the table, so the small-screen
+    // layout is compact (tight header, slim gutters) and the roomier one starts at sm.
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-6 pb-12 sm:gap-8 sm:px-6 sm:pt-12 sm:pb-20">
       <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
-        <Logo size={40} />
+        <Logo size={36} className="sm:hidden" />
+        <Logo size={56} className="hidden sm:block" />
         <h1 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h1>
-        <p className="text-base text-muted-foreground">
+        <p className="text-base text-muted-foreground sm:text-lg">
           {unreachable
             ? "We're having trouble loading the menu."
             : orderingOpen
@@ -50,9 +50,13 @@ export default async function PublicMenuPage() {
       </header>
 
       {unreachable ? (
-        <EmptyPanel>Can&apos;t load the menu right now — please try again shortly.</EmptyPanel>
+        <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
+          Can&apos;t load the menu right now — please try again shortly.
+        </p>
       ) : menu.length === 0 ? (
-        <EmptyPanel>Nothing on the menu just yet.</EmptyPanel>
+        <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
+          Nothing on the menu just yet.
+        </p>
       ) : (
         <MenuBoard items={menu} orderingOpen={orderingOpen} />
       )}
