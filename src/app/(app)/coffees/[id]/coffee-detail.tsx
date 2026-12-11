@@ -10,7 +10,6 @@ import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
 import {
   Field,
   TextField,
-  RatingField,
   TextareaField,
   ViewRow,
 } from "@/components/fields";
@@ -58,8 +57,8 @@ export function CoffeeDetail({
   userId,
   imageUrl,
   isNew,
-  rating,
   ratingCount,
+  overallAverage,
   sessions,
   recipes,
   feedback,
@@ -70,8 +69,8 @@ export function CoffeeDetail({
   userId: string;
   imageUrl: string | null;
   isNew: boolean;
-  rating: number | null;
   ratingCount: number;
+  overallAverage: number | null;
   sessions: UsedSession[];
   recipes: LinkedRecipe[];
   feedback: FeedbackRow[];
@@ -111,7 +110,6 @@ export function CoffeeDetail({
       elevation: draft.elevation,
       salinity: draft.salinity,
       humidity: draft.humidity,
-      rating_override: draft.rating_override,
       image_path: draft.image_path,
     };
     const { error } = await supabase.from("coffees").update(patch).eq("id", row.id);
@@ -198,16 +196,6 @@ export function CoffeeDetail({
             <ViewRow label="Producer" value={names.producer} />
             <ViewRow label="Roast level" value={roastName(row.roast_level_id)} />
             <ViewRow label="Recommended rest" value={row.recommended_rest} />
-            <ViewRow
-              label="Rating"
-              value={
-                rating == null
-                  ? undefined
-                  : row.rating_override != null
-                    ? `${rating} (manual)`
-                    : `${rating} · ${ratingCount} session${ratingCount === 1 ? "" : "s"}`
-              }
-            />
             <ViewRow label="Elevation" value={row.elevation} />
             <ViewRow
               label="Website"
@@ -387,12 +375,6 @@ export function CoffeeDetail({
               placeholder="https://…"
               onCommit={(v) => set({ website_url: v })}
             />
-            <RatingField
-              label="Rating override (1–10)"
-              defaultValue={draft.rating_override}
-              hint="Optional; overrides computed aggregate"
-              onCommit={(v) => set({ rating_override: v })}
-            />
 
             <div className="sm:col-span-2">
               <TextareaField
@@ -452,7 +434,11 @@ export function CoffeeDetail({
       <BagsSection coffeeId={row.id} />
 
       {/* Below Bags, above Recipes: the coffee described per tasting category. */}
-      <CoffeeFeedback coffeeId={row.id} rows={feedback} />
+      <CoffeeFeedback
+        coffeeId={row.id}
+        rows={feedback}
+        overall={{ average: overallAverage, ratedCount: ratingCount, override: coffee.rating_override }}
+      />
 
       {/* Recipes filed under this coffee — the coffee → recipe direction of the many-to-many
           link. Linking and unlinking happens on the recipe, so this side is navigation only. */}

@@ -85,7 +85,9 @@ export default async function CoffeePage({
   }>).sort((a, b) => (a.brewed_at ?? a.created_at).localeCompare(b.brewed_at ?? b.created_at));
   const overalls = completed.map((s) => s.tastings?.[0]?.overall_rating ?? null);
   const ratingCount = overalls.filter((o) => o != null).length;
-  const rating = coffeeRating(overalls, coffee.rating_override);
+  // Overall enjoyment's default: the session overalls averaged. coffees.rating_override, set
+  // from the Feedback section, wins over it there.
+  const overallAverage = coffeeRating(overalls, null);
 
   // Sessions that used this coffee (two-way relationship) — navigation only, no analysis.
   const { data: usedRows } = await supabase
@@ -186,8 +188,8 @@ export default async function CoffeePage({
       userId={user.id}
       imageUrl={imageUrl}
       isNew={isNewParam === "1"}
-      rating={rating}
       ratingCount={ratingCount}
+      overallAverage={overallAverage}
     />
   );
 }

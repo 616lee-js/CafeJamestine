@@ -46,7 +46,8 @@ try {
   const acidity = cats.find((c) => c.slug === "acidity").id;
   const body = cats.find((c) => c.slug === "body").id;
 
-  const coffee = (await C.from("coffees").insert({ name: `FB ${ts}` }).select().single()).data;
+  const ROASTER_NOTES = "Lemon curd, white peach, jasmine";
+  const coffee = (await C.from("coffees").insert({ name: `FB ${ts}`, flavor_notes: ROASTER_NOTES }).select().single()).data;
   const bag = (await C.from("coffee_bags").insert({ coffee_id: coffee.id, status: "active", roast_date: "2026-11-01" }).select().single()).data;
 
   // Two sessions on the coffee, each with an acidity rating + note; only the second rates body.
@@ -110,6 +111,16 @@ try {
   ok(!reset.error && reset.data.length === 1, "reset deletes exactly that category's override");
   const left = (await C.from("coffee_feedback").select("category_id").eq("coffee_id", coffee.id)).data;
   ok(left.length === 1 && left[0].category_id === body, "...and leaves the other category alone");
+
+  // ---- overall enjoyment: the coffee's rating_override, set and reset from Feedback ------------
+  const ov = await C.from("coffees").update({ rating_override: 8.5 }).eq("id", coffee.id).select("rating_override").single();
+  ok(!ov.error && Number(ov.data.rating_override) === 8.5, "overall enjoyment override saves", ov.error?.message ?? "");
+  const ovReset = await C.from("coffees").update({ rating_override: null }).eq("id", coffee.id).select("rating_override").single();
+  ok(!ovReset.error && ovReset.data.rating_override === null, "overall enjoyment resets to the average", ovReset.error?.message ?? "");
+
+  // ---- the roaster's flavor notes are never touched by any Feedback write -------------------
+  const fn = (await C.from("coffees").select("flavor_notes").eq("id", coffee.id).single()).data;
+  ok(fn.flavor_notes === ROASTER_NOTES, "roaster flavor notes unchanged after every Feedback write", JSON.stringify(fn.flavor_notes));
 
   // ---- isolation ---------------------------------------------------------------------------
   const bSee = await B.client.from("coffee_feedback").select("id");
