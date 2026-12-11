@@ -9,6 +9,7 @@ type Row = {
   id: string;
   name: string | null;
   roasters: { name: string | null } | null;
+  countries: { name: string | null } | null;
   coffee_bags: { status: BagStatus; roast_date: string | null }[] | null;
 };
 
@@ -18,12 +19,13 @@ export default async function CoffeesLayout({ children }: { children: React.Reac
   const supabase = await createClient();
   const { data } = await supabase
     .from("coffees")
-    .select("id, name, roasters(name), coffee_bags(status, roast_date)")
+    .select("id, name, roasters(name), countries(name), coffee_bags(status, roast_date)")
     .order("created_at", { ascending: false });
   const coffees = ((data ?? []) as unknown as Row[]).map((c) => ({
     id: c.id,
     name: c.name,
     roaster: c.roasters?.name ?? null,
+    country: c.countries?.name ?? null,
     bags: c.coffee_bags ?? [],
   }));
 

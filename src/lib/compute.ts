@@ -32,15 +32,16 @@ export function coffeeStatus(bags: Pick<CoffeeBag, "status">[]): BagStatus | nul
   return null;
 }
 
+export type CoffeeGroup = "active" | "storage" | "finished";
+
 // Coffees-list grouping (design spec §7), derived from bag status — no stored coffee status.
-// active: ≥1 active bag · history: has bags, all finished · storage: else (frozen/resting; frozen
-// folds in here). null = no bags (that coffee is Incomplete, surfaced via the filter below).
-export function coffeeGroup(
-  bags: Pick<CoffeeBag, "status">[],
-): "active" | "storage" | "history" | null {
+// active: ≥1 active bag · finished: has bags, all finished · storage: else (frozen/resting;
+// frozen folds in here). null = no bags (that coffee is Incomplete, surfaced via the filter
+// below). "finished" was called "history" until 2026-12-11.
+export function coffeeGroup(bags: Pick<CoffeeBag, "status">[]): CoffeeGroup | null {
   if (bags.length === 0) return null;
   if (bags.some((b) => b.status === "active")) return "active";
-  if (bags.every((b) => b.status === "finished")) return "history";
+  if (bags.every((b) => b.status === "finished")) return "finished";
   return "storage";
 }
 
