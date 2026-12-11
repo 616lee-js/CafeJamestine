@@ -1074,7 +1074,7 @@ function ReadRow({
           className="text-destructive"
           confirm={{
             title: `Remove “${item.public_name}” from the menu?`,
-            description: "Visitors will no longer see it. This cannot be undone.",
+            description: "Visitors will no longer see it. Past orders keep their record. This cannot be undone.",
             confirmLabel: "Remove",
           }}
           onAction={() => deleteMenuItem(item.id)}

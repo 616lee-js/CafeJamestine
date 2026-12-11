@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
-import type { HomeCafeSession, MenuItem, Order, RecipeStep } from "@/lib/db-types";
+import type { HomeCafeSession, Order, RecipeStep } from "@/lib/db-types";
 import {
   OrdersScreen,
   type BrewParam,
@@ -93,42 +93,26 @@ export default async function AdminOrdersPage({
     return <OrdersScreen sessions={[]} selected={null} orders={[]} />;
   }
 
-  const [{ data: orderRows }, { data: itemRows }] = await Promise.all([
-    // Receipt order, oldest at top — the order they arrived is the order you work them.
-    supabase
-      .from("orders")
-      .select("*")
-      .eq("home_cafe_session_id", selected.id)
-      .order("received_at", { ascending: true }),
-    supabase.from("menu_items").select("*"),
-  ]);
-
+  // Receipt order, oldest at top — the order they arrived is the order you work them.
+  const { data: orderRows } = await supabase
+    .from("orders")
+    .select("*")
+    .eq("home_cafe_session_id", selected.id)
+    .order("received_at", { ascending: true });
   const orders = (orderRows ?? []) as Order[];
-  const items = new Map(((itemRows ?? []) as MenuItem[]).map((m) => [m.id, m]));
 
-  // Resolve recipes LIVE, never snapshotted.
-  //   specialty -> the one recipe the menu item points at
+  // Everything comes from the ORDER itself: its snapshotted name and type, and its own pointer
+  // to the source. Never through the menu item, which may since have been renamed or deleted.
+  // Recipes still resolve LIVE from that source:
+  //   specialty -> the recipe the order was placed for
   //   coffee    -> EVERY recipe linked to that coffee (many-to-many), favourites first, so the
   //                admin can page through them at the bar
-  const coffeeIds = [
-    ...new Set(
-      orders.map((o) => items.get(o.menu_item_id)?.coffee_id).filter((v): v is string => !!v),
-    ),
-  ];
-  const directIds = [
-    ...new Set(
-      orders.map((o) => items.get(o.menu_item_id)?.recipe_id).filter((v): v is string => !!v),
-    ),
-  ];
-
+  const ids = (pick: (o: Order) => string | null) =>
+    [...new Set(orders.map(pick).filter((v): v is string => !!v))];
+  const coffeeIds = ids((o) => (o.item_type === "coffee" ? o.coffee_id : null));
+  const directIds = ids((o) => (o.item_type === "specialty" ? o.recipe_id : null));
   // Inventory items have no recipe; the order shows the item's own notes instead.
-  const inventoryIds = [
-    ...new Set(
-      orders
-        .map((o) => items.get(o.menu_item_id)?.inventory_item_id)
-        .filter((v): v is string => !!v),
-    ),
-  ];
+  const inventoryIds = ids((o) => (o.item_type === "inventory" ? o.inventory_item_id : null));
 
   const [{ data: linkRows }, { data: directRows }, { data: inventoryRows }] = await Promise.all([
     coffeeIds.length
@@ -168,14 +152,13 @@ export default async function AdminOrdersPage({
   const directById = new Map(((directRows ?? []) as unknown as RecipeRow[]).map((r) => [r.id, r]));
 
   const resolved = orders.map((o) => {
-    const item = items.get(o.menu_item_id) ?? null;
     let recipes: RecipeRow[] = [];
-    if (item?.item_type === "coffee") recipes = byCoffee.get(item.coffee_id ?? "") ?? [];
-    else if (item?.item_type === "specialty") {
-      const r = directById.get(item.recipe_id ?? "");
+    if (o.item_type === "coffee") recipes = byCoffee.get(o.coffee_id ?? "") ?? [];
+    else if (o.item_type === "specialty") {
+      const r = directById.get(o.recipe_id ?? "");
       if (r) recipes = [r];
     }
-    return { order: o, item, recipes };
+    return { order: o, recipes };
   });
 
   const allRecipes = resolved.flatMap((r) => r.recipes);
@@ -243,14 +226,14 @@ export default async function AdminOrdersPage({
     steps: stepsByRecipe.get(r.id) ?? [],
   });
 
-  const views: OrderView[] = resolved.map(({ order, item, recipes }) => ({
+  const views: OrderView[] = resolved.map(({ order, recipes }) => ({
     order,
-    itemName: item?.public_name ?? "— removed item —",
-    itemType: item?.item_type ?? null,
+    itemName: order.item_name,
+    itemType: order.item_type,
     recipes: recipes.map(toView),
     itemNotes:
-      item?.item_type === "inventory"
-        ? (inventoryNotes.get(item.inventory_item_id ?? "") ?? null)
+      order.item_type === "inventory"
+        ? (inventoryNotes.get(order.inventory_item_id ?? "") ?? null)
         : null,
   }));
 

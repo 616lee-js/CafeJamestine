@@ -337,10 +337,21 @@ export interface PublicMenuItem {
   section_position: number | null;
 }
 
+/**
+ * A RECORD of what was ordered. item_name/item_type are snapshotted at insert (a DB trigger), and
+ * the source pointers let the order view resolve recipes live — so the menu item itself can be
+ * renamed or deleted without touching past orders.
+ */
 export interface Order {
   id: string;
   home_cafe_session_id: string;
-  menu_item_id: string;
+  /** The menu item it was ordered from. Null once that item has been deleted. */
+  menu_item_id: string | null;
+  item_name: string;
+  item_type: MenuItemType;
+  coffee_id: string | null;
+  recipe_id: string | null;
+  inventory_item_id: string | null;
   visitor_name: string | null;
   visitor_note: string | null;
   received_at: string;

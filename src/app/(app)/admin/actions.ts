@@ -144,16 +144,9 @@ export async function deleteMenuItem(id: string) {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("menu_items").delete().eq("id", id);
-  if (error) {
-    // 23503: orders still point at it (orders.menu_item_id is ON DELETE RESTRICT), so past
-    // orders never lose track of what was ordered.
-    if (error.code === "23503") {
-      return fail(
-        "This item has past orders, so it can't be deleted. To take it off the menu, use Edit → Hidden.",
-      );
-    }
-    return fail(error.message);
-  }
+  // Past orders are unaffected: each keeps its own snapshot of the item and a pointer to its
+  // source (0031), and its link back to this menu item simply becomes null.
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
