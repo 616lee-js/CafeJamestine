@@ -158,7 +158,16 @@ export function MenuBuilder({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const options = adding === "coffee" ? coffees : specialties;
+  // The add dropdown offers only what is NOT already on the menu. Read from `items` (server
+  // truth), so an item drops out of the list as soon as its add has been saved.
+  const onMenu = new Set(
+    items
+      .filter((i) => i.item_type === adding)
+      .map((i) => (i.item_type === "coffee" ? i.coffee_id : i.recipe_id))
+      .filter((v): v is string => !!v),
+  );
+  const allOptions = adding === "coffee" ? coffees : specialties;
+  const options = allOptions.filter((o) => !onMenu.has(o.id));
   const groups = groupItems(ordered, sections);
   const containerIds = [...sections.map((sec) => sec.id), UNSECTIONED];
 
@@ -292,6 +301,7 @@ export function MenuBuilder({
             <AddPanel
               itemType={adding}
               options={options}
+              allAdded={allOptions.length > 0 && options.length === 0}
               sections={sections}
               sourceId={sourceId}
               setSourceId={setSourceId}
@@ -630,6 +640,7 @@ function SectionField({
 function AddPanel({
   itemType,
   options,
+  allAdded,
   sections,
   sourceId,
   setSourceId,
@@ -637,6 +648,8 @@ function AddPanel({
 }: {
   itemType: MenuItemType;
   options: SourceOption[];
+  /** Options exist, but every one is already on the menu. */
+  allAdded: boolean;
   sections: MenuSection[];
   sourceId: string;
   setSourceId: (v: string) => void;
@@ -653,9 +666,13 @@ function AddPanel({
         <Label>{itemType === "coffee" ? "Coffee (active only)" : "Specialty drink recipe"}</Label>
         {options.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {itemType === "coffee"
-              ? "No coffees have an active bag. Set a bag to active first."
-              : "No specialty-drink recipes yet."}
+            {allAdded
+              ? itemType === "coffee"
+                ? "Every active coffee is already on the menu."
+                : "Every specialty-drink recipe is already on the menu."
+              : itemType === "coffee"
+                ? "No coffees have an active bag. Set a bag to active first."
+                : "No specialty-drink recipes yet."}
           </p>
         ) : (
           <Select
