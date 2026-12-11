@@ -130,10 +130,55 @@ export function MenuBoard({
     else groups.push({ name: item.section_name, items: [item] });
   }
 
+  // Named sections get a jump link at the top. (Unsectioned items come last with no heading,
+  // so there is nothing to name a link after.)
+  const jumpable = groups
+    .map((g, i) => ({ name: g.name, anchor: `section-${i}` }))
+    .filter((g): g is { name: string; anchor: string } => !!g.name);
+
+  function jumpTo(e: React.MouseEvent, anchor: string) {
+    const el = document.getElementById(anchor);
+    if (!el) return; // let the plain #anchor link do its thing
+    e.preventDefault();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", `#${anchor}`);
+  }
+
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
+      {/* Section names as jump links. Sticky, so they stay reachable while scrolling a long menu;
+          scrolls sideways rather than wrapping when there are many. Only worth showing when
+          there is more than one section to choose between. */}
+      {jumpable.length > 1 && (
+        <nav
+          aria-label="Menu sections"
+          className="sticky top-0 z-10 -mx-4 -mt-2 bg-background/95 px-4 py-2 backdrop-blur-[10px] sm:-mx-6 sm:px-6"
+        >
+          {/* No visible scrollbar: a chip cut off at the edge already says "there's more". */}
+          <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {jumpable.map((g) => (
+              <li key={g.anchor} className="shrink-0">
+                <a
+                  href={`#${g.anchor}`}
+                  onClick={(e) => jumpTo(e, g.anchor)}
+                  className="flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium whitespace-nowrap text-heading transition-colors hover:bg-surface-selected"
+                >
+                  {g.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       {groups.map((group, gi) => (
-        <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-2 sm:gap-3">
+        <section
+          key={group.name ?? `unsectioned-${gi}`}
+          id={`section-${gi}`}
+          // Lands below the sticky jump bar rather than underneath it.
+          className="flex scroll-mt-16 flex-col gap-2 sm:gap-3"
+        >
           {group.name && (
             <h2 className="font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
               {group.name}

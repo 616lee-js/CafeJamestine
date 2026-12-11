@@ -323,8 +323,9 @@ export function MenuBuilder({
   }
 
   return (
-    <div className={cn("grid items-start gap-8", split ? "grid-cols-2" : "grid-cols-1")}>
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      {/* Title and Edit/Preview span the full width ABOVE the split, so the toggle stays put
+          when an item opens on the right. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl">Menu</h1>
@@ -357,14 +358,12 @@ export function MenuBuilder({
         </div>
       </div>
 
+    <div className={cn("grid items-start gap-8", split ? "grid-cols-2" : "grid-cols-1")}>
+    <div className="flex min-w-0 flex-col gap-6">
       {mode === "preview" ? (
         <MenuPreview groups={groups} />
       ) : (
         <>
-          <div className="max-w-[var(--detail-measure)]">
-            <SectionManager sections={sections} items={ordered} />
-          </div>
-
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -416,6 +415,10 @@ export function MenuBuilder({
             />
           )}
 
+          <div className="max-w-[var(--detail-measure)]">
+            <SectionManager sections={sections} items={ordered} />
+          </div>
+
           {ordered.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
               Nothing on the menu yet.
@@ -461,7 +464,10 @@ export function MenuBuilder({
                             item={item}
                             selected={selectedId === item.id}
                             inline={!wide && selectedId === item.id}
-                            onSelect={() => setSelectedId(item.id)}
+                            // Selecting the open card again closes it, back to the full grid.
+                            onSelect={() =>
+                              setSelectedId((cur) => (cur === item.id ? null : item.id))
+                            }
                             editPanel={
                               <div className="flex flex-col gap-4">
                                 <EditPanel
@@ -515,6 +521,7 @@ export function MenuBuilder({
           <LinkedSource key={`${selected.item_type}:${sourceIdOf(selected)}`} item={selected} />
         </aside>
       )}
+    </div>
     </div>
   );
 }
@@ -942,8 +949,9 @@ function GroupDropZone({
           Drag an item here.
         </p>
       ) : (
-        // 1 across on a phone, 2 in a half-width or portrait section, 3 at most on a wide one.
-        <ul className="grid list-none grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+        // 1–4 across, by the section's own width (each card needs ~15rem): 1 on a phone, 2 in a
+        // half-width or portrait section, 3–4 when a section has the full width.
+        <ul className="grid list-none grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
           {children}
         </ul>
       )}
@@ -1033,10 +1041,11 @@ function ReadRow({
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="font-medium leading-snug text-heading">{item.public_name}</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary">{TYPE_LABEL[item.item_type]}</Badge>
-          {!item.is_on_menu && <Badge tone="bag-finished">Off menu</Badge>}
-        </div>
+        {!item.is_on_menu && (
+          <div>
+            <Badge tone="bag-finished">Off menu</Badge>
+          </div>
+        )}
         {item.public_description && (
           <p className="line-clamp-2 text-sm text-muted-foreground">{item.public_description}</p>
         )}
