@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
+import { PageHeader } from "@/components/page-header";
 import type { Feedback } from "@/lib/db-types";
 import { FeedbackList } from "./feedback-list";
 
@@ -18,12 +19,10 @@ export default async function FeedbackPage() {
 
   return (
     <div className="flex max-w-[var(--detail-measure)] flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl">Feedback</h1>
-        <p className="text-sm text-muted-foreground">
-          Bugs and requests filed from the widget, with the page each came from.
-        </p>
-      </div>
+      <PageHeader
+        title="Feedback"
+        description="Bugs and requests filed from the widget, with the page each came from."
+      />
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">

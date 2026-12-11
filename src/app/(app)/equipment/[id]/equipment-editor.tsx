@@ -30,6 +30,9 @@ import {
 } from "@/components/ui/select";
 import { deleteEquipment } from "../actions";
 import { ActionButton } from "@/components/action-button";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
+import { Thumb } from "@/components/thumb";
 
 const NONE = "__none__";
 const FAMILIES = ["filter", "espresso", "hybrid"];
@@ -96,48 +99,40 @@ export function EquipmentEditor({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <Link href="/equipment" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" />
-          Equipment
-        </Link>
-        {mode === "view" ? (
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={startEdit}>
-              <Pencil className="size-4" />
-              Edit
-            </Button>
-            <ActionButton
-              variant="ghost"
-              size="sm"
-              className="text-destructive"
-              confirm={{ title: `Delete equipment “${row.name || "Untitled"}”?`, confirmLabel: "Delete" }}
-              onAction={() => deleteEquipment(row.id)}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </ActionButton>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>Cancel</Button>
-            <Button size="sm" onClick={save} disabled={busy}>Save</Button>
-          </div>
-        )}
-      </div>
+      <Link href="/equipment" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" />
+        Equipment
+      </Link>
 
       {mode === "view" ? (
         <div className="flex flex-col gap-4">
-          <div className="flex items-start gap-4">
-            {imageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageUrl} alt="" className="size-24 shrink-0 rounded-lg border border-border object-cover" />
-            )}
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">{row.name || "Untitled"}</h1>
-              {row.is_workflow_relevant && <Badge variant="secondary">In brewing</Badge>}
-            </div>
-          </div>
+          <PageHeader
+            leading={<Thumb src={imageUrl} />}
+            title={
+              <span className="inline-flex items-center gap-2">
+                {row.name || "Untitled"}
+                {row.is_workflow_relevant && <Badge variant="secondary">In brewing</Badge>}
+              </span>
+            }
+            action={
+              <>
+                <Button size="sm" variant="outline" onClick={startEdit}>
+                  <Pencil className="size-4" />
+                  Edit
+                </Button>
+                <ActionButton
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive"
+                  confirm={{ title: `Delete equipment “${row.name || "Untitled"}”?`, confirmLabel: "Delete" }}
+                  onAction={() => deleteEquipment(row.id)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </ActionButton>
+              </>
+            }
+          />
           <div className="grid gap-x-8 sm:grid-cols-2">
             <ViewRow label="Category" value={catName(row.category_id)} />
             <ViewRow label="Manufacturer" value={row.manufacturer} />
@@ -151,7 +146,8 @@ export function EquipmentEditor({
           <ViewRow label="Notes" value={row.notes} />
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2">
+        <EditPanel onCancel={cancel} onSave={save} saving={busy}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <TextField label="Name" defaultValue={draft.name} placeholder="e.g. Hario V60 Switch" onCommit={(v) => set({ name: v })} />
           </div>
@@ -212,6 +208,7 @@ export function EquipmentEditor({
             <TextareaField label="Notes" defaultValue={draft.notes} onCommit={(v) => set({ notes: v })} />
           </div>
         </div>
+        </EditPanel>
       )}
     </div>
   );

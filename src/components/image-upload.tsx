@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
-import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Thumb } from "@/components/thumb";
 
 const BUCKET = "images";
 
@@ -76,14 +77,7 @@ export function ImageUpload({
     <div className="flex flex-col gap-1.5">
       <Label className="text-sm">{label}</Label>
       <div className="flex items-center gap-3">
-        <div className="flex size-20 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
-          {url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={url} alt="" className="size-full object-cover" />
-          ) : (
-            <ImagePlus className="size-6 text-muted-foreground" />
-          )}
-        </div>
+        <Thumb src={url} />
         <div className="flex gap-2">
           <Button
             type="button"

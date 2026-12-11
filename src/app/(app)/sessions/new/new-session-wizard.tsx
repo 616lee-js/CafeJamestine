@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { RecipeType } from "@/lib/db-types";
 import { Button } from "@/components/ui/button";
+import { ChoiceTile } from "@/components/choice-tile";
+import { PageHeader } from "@/components/page-header";
 import { isRedirectError } from "@/components/action-button";
 import { createSession } from "../actions";
 
@@ -146,17 +148,19 @@ export function NewSessionWizard() {
 
       {step === 1 && (
         <div className="flex flex-col gap-4">
-          <h1 className="text-3xl">Start a session</h1>
-          <p className="text-sm text-muted-foreground">What are you making? (This sets the type — permanent.)</p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TypeTile
-              icon={<Coffee className="size-8 text-primary" />}
+          <PageHeader
+            title="Start a session"
+            description="What are you making? (This sets the type — permanent.)"
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ChoiceTile
+              icon={<Coffee />}
               label="Brewed coffee"
               description="Pour-over and similar: a coffee, a recipe, timed pours."
               onClick={() => chooseType("brewed_coffee")}
             />
-            <TypeTile
-              icon={<GlassWater className="size-8 text-primary" />}
+            <ChoiceTile
+              icon={<GlassWater />}
               label="Specialty drink"
               description="Lattes and signature drinks: ingredients and prose steps."
               onClick={() => chooseType("specialty_drink")}
@@ -167,8 +171,10 @@ export function NewSessionWizard() {
 
       {step === 2 && (
         <div className="flex flex-col gap-4">
-          <h1 className="text-3xl">Select coffee</h1>
-          <p className="text-sm text-muted-foreground">Only coffees with an active bag can be brewed.</p>
+          <PageHeader
+            title="Select coffee"
+            description="Only coffees with an active bag can be brewed."
+          />
           {activeCoffees.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No coffees have an active bag. Set a bag to active on a coffee first.
@@ -190,12 +196,12 @@ export function NewSessionWizard() {
 
       {step === 3 && (
         <div className="flex flex-col gap-6">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-3xl">Parameter source</h1>
-            <p className="text-sm text-muted-foreground">
-              {recipeType === "brewed_coffee" ? `Brewed coffee${coffee ? ` · ${coffee.name}` : ""}` : "Specialty drink"}
-            </p>
-          </div>
+          <PageHeader
+            title="Parameter source"
+            description={
+              recipeType === "brewed_coffee" ? `Brewed coffee${coffee ? ` · ${coffee.name}` : ""}` : "Specialty drink"
+            }
+          />
 
           <Button size="hero" onClick={() => start("new")} disabled={busy} className="w-full justify-start">
             Build new (blank)
@@ -246,32 +252,6 @@ export function NewSessionWizard() {
         </div>
       )}
     </div>
-  );
-}
-
-function TypeTile({
-  icon,
-  label,
-  description,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  description: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-start gap-2 rounded-2xl border border-border bg-card p-6 text-left shadow-sm transition-colors hover:border-ring hover:bg-surface-selected"
-    >
-      {icon}
-      <span className="font-display text-xl font-semibold tracking-snug text-heading">
-        {label}
-      </span>
-      <span className="text-sm text-muted-foreground">{description}</span>
-    </button>
   );
 }
 

@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ReferenceSelect } from "./reference-select";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/chip";
 
 type Item = { joinId: string; refId: string; name: string };
 
@@ -73,9 +71,7 @@ export function MultiReferenceSelect({
     ) : (
       <div className="flex flex-wrap gap-1.5">
         {items.map((i) => (
-          <Badge key={i.joinId} variant="secondary" className="text-sm font-normal">
-            {i.name}
-          </Badge>
+          <Chip key={i.joinId}>{i.name}</Chip>
         ))}
       </div>
     );
@@ -92,23 +88,9 @@ export function MultiReferenceSelect({
       {items.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {items.map((i) => (
-            <Badge
-              key={i.joinId}
-              variant="secondary"
-              className="gap-1 py-1 pl-2.5 pr-1 text-sm font-normal"
-            >
+            <Chip key={i.joinId} onRemove={() => remove(i.joinId)} removeLabel={`Remove ${i.name}`}>
               {i.name}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-4 hover:bg-transparent"
-                onClick={() => remove(i.joinId)}
-                aria-label={`Remove ${i.name}`}
-              >
-                <X className="size-3" />
-              </Button>
-            </Badge>
+            </Chip>
           ))}
         </div>
       )}

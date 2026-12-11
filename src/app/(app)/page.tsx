@@ -4,6 +4,7 @@ import { ArrowRight, Play } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { EmptyPanel } from "@/components/empty-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -68,10 +69,10 @@ export default async function LandingPage() {
         </div>
 
         {/* Reserved insight region — intentionally empty until a dashboard lands here. */}
-        <div className="hidden min-h-60 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken lg:flex">
+        <EmptyPanel className="hidden flex-col gap-1 lg:flex">
           <span className="eyebrow">Insights</span>
-          <p className="text-sm text-muted-foreground">Reserved for a dashboard.</p>
-        </div>
+          <p>Reserved for a dashboard.</p>
+        </EmptyPanel>
       </div>
 
       {/* Area cards — plain entry points, no counts or activity. */}

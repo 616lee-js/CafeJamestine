@@ -3,11 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Coffee as CoffeeIcon, X } from "lucide-react";
+import { Coffee as CoffeeIcon } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { CoffeeSelect } from "@/components/coffee-select";
-import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/chip";
 
 export type CoffeeLink = { linkId: string; coffeeId: string; name: string | null };
 
@@ -103,30 +103,21 @@ export function RecipeCoffeeLinks({
         <ul className="flex flex-wrap gap-2">
           {sorted.map((l) => (
             <li key={l.linkId}>
-              <span className="flex items-center gap-1 rounded-full border border-border bg-card py-1 pl-3 pr-1 text-sm">
-                <CoffeeIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                <Link
-                  href={`/coffees/${l.coffeeId}`}
-                  className="max-w-56 truncate text-heading hover:underline"
-                >
-                  {l.name || "Untitled coffee"}
-                </Link>
-                {readOnly ? (
-                  <span className="w-2" />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 shrink-0 text-muted-foreground"
-                    disabled={busy || pending}
-                    onClick={() => remove(l)}
-                    aria-label={`Unlink ${l.name || "coffee"}`}
+              <Chip
+                onRemove={readOnly ? undefined : () => remove(l)}
+                removeLabel={`Unlink ${l.name || "coffee"}`}
+                disabled={busy || pending}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <CoffeeIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                  <Link
+                    href={`/coffees/${l.coffeeId}`}
+                    className="max-w-56 truncate text-heading hover:underline"
                   >
-                    <X className="size-3.5" />
-                  </Button>
-                )}
-              </span>
+                    {l.name || "Untitled coffee"}
+                  </Link>
+                </span>
+              </Chip>
             </li>
           ))}
         </ul>

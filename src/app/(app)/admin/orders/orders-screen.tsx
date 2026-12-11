@@ -22,6 +22,10 @@ import { Label } from "@/components/ui/label";
 import { ActionButton } from "@/components/action-button";
 import { ListRail, RailGroup } from "@/components/list-rail";
 import { cn } from "@/lib/utils";
+import { OrderCard } from "@/components/order-card";
+import { EditPanel } from "@/components/edit-panel";
+import { EmptyPanel } from "@/components/empty-panel";
+import { PageHeader } from "@/components/page-header";
 import {
   activateHomeCafeSession,
   createHomeCafeSession,
@@ -168,9 +172,7 @@ export function OrdersScreen({
       <SessionLifecycle sessions={sessions} selected={selected} active={activeSession} />
 
       {selected === null ? (
-        <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
-          No café sessions yet. Plan one to start taking orders.
-        </p>
+        <EmptyPanel>No café sessions yet. Plan one to start taking orders.</EmptyPanel>
       ) : (
         <div className="flex flex-col gap-6 min-[60rem]:flex-row min-[60rem]:items-start min-[60rem]:gap-8">
           <div className="w-full shrink-0 min-[60rem]:w-[var(--list-pane)]">
@@ -231,13 +233,9 @@ export function OrdersScreen({
           <div className="min-w-0 flex-1">
             <div className="max-w-[var(--detail-measure)]">
               {selectedOrder ? (
-                <OrderCard view={selectedOrder} />
+                <OrderViewCard view={selectedOrder} />
               ) : (
-                <div className="flex min-h-60 items-center justify-center rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken">
-                  <p className="text-sm text-muted-foreground">
-                    Nothing to work on in this session.
-                  </p>
-                </div>
+                <EmptyPanel>Nothing to work on in this session.</EmptyPanel>
               )}
             </div>
           </div>
@@ -275,17 +273,15 @@ function SessionLifecycle({
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl">Orders</h1>
-          <p className="text-sm text-muted-foreground">
-            {active
-              ? `Ordering is OPEN — ${sessionLabel(active)}`
-              : "Ordering is closed. Activate a session to take orders."}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="Orders"
+        description={
+          active
+            ? `Ordering is OPEN — ${sessionLabel(active)}`
+            : "Ordering is closed. Activate a session to take orders."
+        }
+        action={
+          <>
           {selected && selected.status !== "active" && (
             <ActionButton
               size="touch"
@@ -323,8 +319,9 @@ function SessionLifecycle({
             <Plus />
             Plan a session
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {planning && <PlanPanel onDone={() => setPlanning(false)} />}
 
@@ -373,7 +370,7 @@ function SessionLifecycle({
       {selected && (
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           {editing ? (
-            <EditPanel session={selected} onDone={() => setEditing(false)} />
+            <SessionEditPanel session={selected} onDone={() => setEditing(false)} />
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-0.5">
@@ -428,8 +425,31 @@ function PlanPanel({ onDone }: { onDone: () => void }) {
   const [when, setWhen] = useState("");
   const [busy, setBusy] = useState(false);
 
+  async function plan() {
+    setBusy(true);
+    try {
+      const err = actionError(await createHomeCafeSession(name, when));
+      if (err) return void toast.error(err);
+      onDone();
+    } catch (e) {
+      toast.error(thrownMessage(e, "Could not plan that session."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-edit-border bg-edit-surface p-5">
+    <EditPanel
+      onCancel={onDone}
+      onSave={plan}
+      saving={busy}
+      saveLabel={
+        <>
+          <Plus />
+          Plan session
+        </>
+      }
+    >
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1.5">
           <Label htmlFor="plan-name">Name</Label>
@@ -455,35 +475,11 @@ function PlanPanel({ onDone }: { onDone: () => void }) {
       <p className="text-xs text-muted-foreground">
         An estimate for your own planning — it never opens or closes the session on its own.
       </p>
-      <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const err = actionError(await createHomeCafeSession(name, when));
-              if (err) return void toast.error(err);
-              onDone();
-            } catch (e) {
-              toast.error(thrownMessage(e, "Could not plan that session."));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Plus />
-          Plan session
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }
 
-function EditPanel({
+function SessionEditPanel({
   session,
   onDone,
 }: {
@@ -494,12 +490,29 @@ function EditPanel({
   const [when, setWhen] = useState(toLocalInput(session.scheduled_at));
   const [busy, setBusy] = useState(false);
 
+  async function save() {
+    setBusy(true);
+    try {
+      const err = actionError(
+        await updateHomeCafeSession(session.id, { name, scheduled_at: when }),
+      );
+      if (err) return void toast.error(err);
+      onDone();
+    } catch (e) {
+      toast.error(thrownMessage(e, "Could not save that session."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-edit-border bg-edit-surface p-5">
-      <div className="flex items-center gap-3">
-        <Badge tone="bag-resting">Editing</Badge>
-        <span className="text-sm text-muted-foreground">Changes save when you press Save.</span>
-      </div>
+    <EditPanel
+      title="Editing"
+      description="Changes save when you press Save."
+      onCancel={onDone}
+      onSave={save}
+      saving={busy}
+    >
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1.5">
           <Label htmlFor={`edit-name-${session.id}`}>Name</Label>
@@ -521,32 +534,7 @@ function EditPanel({
           />
         </div>
       </div>
-      <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const err = actionError(
-                await updateHomeCafeSession(session.id, { name, scheduled_at: when }),
-              );
-              if (err) return void toast.error(err);
-              onDone();
-            } catch (e) {
-              toast.error(thrownMessage(e, "Could not save that session."));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Save
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }
 
@@ -558,40 +546,32 @@ function EditPanel({
  * blocks per concern, which made a four-line order look like a form to fill in. Internal
  * divisions here are hairlines inside one card, never nested cards.
  */
-function OrderCard({ view }: { view: OrderView }) {
+function OrderViewCard({ view }: { view: OrderView }) {
   // The item name is already inside orderTitle(view) — "[item] — [visitor name]".
   const { order, itemType } = view;
 
   return (
-    <article
+    <OrderCard
       id={`order-${order.id}`}
-      className="flex flex-col divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
-    >
-      <header className="flex flex-wrap items-start justify-between gap-3 p-5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-heading">
-            {orderTitle(view)}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {[
-              new Date(order.received_at).toLocaleTimeString([], {
-                hour: "numeric",
-                minute: "2-digit",
-              }),
-              itemType === "coffee"
-                ? "Coffee"
-                : itemType === "specialty"
-                  ? "Specialty"
-                  : itemType === "inventory"
-                    ? "Inventory"
-                    : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <OrderStatusBadge status={order.status} />
+      title={orderTitle(view)}
+      meta={[
+        new Date(order.received_at).toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+        itemType === "coffee"
+          ? "Coffee"
+          : itemType === "specialty"
+            ? "Specialty"
+            : itemType === "inventory"
+              ? "Inventory"
+              : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      status={<OrderStatusBadge status={order.status} />}
+      actions={
+        <>
           {order.status !== "completed" && (
             <ActionButton size="sm" onAction={() => setOrderStatus(order.id, "completed")}>
               <Check />
@@ -627,22 +607,16 @@ function OrderCard({ view }: { view: OrderView }) {
             <Trash2 />
             Delete
           </ActionButton>
-        </div>
-      </header>
-
-      {order.visitor_note && (
-        <div className="flex flex-col gap-0.5 px-5 py-4">
-          <span className="eyebrow">Note</span>
-          <span className="whitespace-pre-wrap text-base text-heading">{order.visitor_note}</span>
-        </div>
-      )}
-
+        </>
+      }
+      note={order.visitor_note}
+    >
       {itemType === "inventory" ? (
         // No recipe to brew from — the item's own notes are what there is to go on.
-        <section className="flex flex-col gap-2 px-5 py-4">
+        <section className="flex flex-col gap-2 px-4 py-3">
           <span className="eyebrow">Item notes</span>
           {view.itemNotes ? (
-            <p className="whitespace-pre-wrap text-base text-heading">{view.itemNotes}</p>
+            <p className="whitespace-pre-wrap text-sm text-heading">{view.itemNotes}</p>
           ) : (
             <p className="text-sm text-muted-foreground">This item has no notes in Inventory.</p>
           )}
@@ -651,7 +625,7 @@ function OrderCard({ view }: { view: OrderView }) {
         /* Keyed by order: moving to another order starts that order's recipes at the first. */
         <RecipeCarousel key={order.id} recipes={view.recipes} itemType={itemType} />
       )}
-    </article>
+    </OrderCard>
   );
 }
 
@@ -739,7 +713,7 @@ function RecipeCarousel({
       onTouchEnd={onTouchEnd}
       // Vertical scrolling and pinch-zoom stay native; horizontal pans come to the handlers.
       style={count > 1 ? { touchAction: "pan-y pinch-zoom" } : undefined}
-      className="flex flex-col gap-4 px-5 py-4"
+      className="flex flex-col gap-4 px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3">
         <span className="eyebrow">{heading}</span>

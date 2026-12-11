@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/select";
 import { deleteRecipe } from "../actions";
 import { ActionButton } from "@/components/action-button";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
 import { StepsEditor } from "@/components/steps-editor";
 import { IngredientsEditor } from "@/components/ingredients-editor";
 import { RecipeCoffeeLinks, type CoffeeLink } from "@/components/recipe-coffee-links";
@@ -151,15 +153,17 @@ export function RecipeDetail({
       {mode === "view" ? (
         /* ---------- VIEW ---------- */
         <div className="flex flex-col gap-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <h1 className="flex items-center gap-2 text-3xl">
+          <PageHeader
+            title={
+              <span className="inline-flex items-center gap-2">
                 {row.is_favorite && (
                   <Star aria-label="Favorite" className="size-5 fill-favorite text-favorite" />
                 )}
                 {row.name || "Untitled recipe"}
-              </h1>
-              <p className="flex items-center gap-2 text-base text-muted-foreground">
+              </span>
+            }
+            description={
+              <span className="flex items-center gap-2">
                 <Badge variant="secondary">{brewed ? "Brewed coffee" : "Specialty drink"}</Badge>
                 {[
                   brewed ? methodName(row.brew_method_id) : null,
@@ -167,9 +171,10 @@ export function RecipeDetail({
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+              </span>
+            }
+            action={
+            <>
               <Button size="sm" variant="outline" onClick={startEdit}>
                 <Pencil />
                 Edit
@@ -187,8 +192,9 @@ export function RecipeDetail({
                 <Trash2 />
                 Delete
               </ActionButton>
-            </div>
-          </div>
+            </>
+            }
+          />
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
             <ViewRow label="Scope" value={row.is_standard ? "Standard (generalist)" : "Specific"} />
             {brewed && <ViewRow label="Method" value={methodName(row.brew_method_id)} />}
@@ -217,25 +223,15 @@ export function RecipeDetail({
         </div>
       ) : (
         /* ---------- EDIT ---------- */
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Badge tone="bag-resting">Editing</Badge>
-              <span className="text-sm text-muted-foreground">
-                Changes save when you press Save.
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={save} disabled={busy}>
-                Save
-              </Button>
-            </div>
-          </div>
+        <EditPanel
+          title="Editing"
+          description="Changes save when you press Save."
+          onCancel={cancel}
+          onSave={save}
+          saving={busy}
+        >
 
-          <div className="flex flex-col gap-8 rounded-2xl border border-edit-border bg-edit-surface p-6">
+          <div className="flex flex-col gap-6">
           <TextField
             label="Name"
             defaultValue={draft.name}
@@ -334,7 +330,7 @@ export function RecipeDetail({
 
           <TextareaField label="Notes" defaultValue={draft.notes} onCommit={(v) => set({ notes: v })} />
           </div>
-        </div>
+        </EditPanel>
       )}
     </div>
   );

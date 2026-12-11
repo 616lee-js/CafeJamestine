@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Coffee, GlassWater, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChoiceTile } from "@/components/choice-tile";
 import {
   Dialog,
   DialogContent,
@@ -32,22 +33,20 @@ export function NewRecipeButton() {
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <form action={createRecipe.bind(null, "brewed_coffee")}>
-            <Button type="submit" variant="outline" className="h-auto w-full flex-col gap-2 py-5">
-              <Coffee className="size-6" />
-              <span className="font-medium">Brewed coffee</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                Method, dose, water, timed steps
-              </span>
-            </Button>
+            <ChoiceTile
+              type="submit"
+              icon={<Coffee />}
+              label="Brewed coffee"
+              description="Method, dose, water, timed steps"
+            />
           </form>
           <form action={createRecipe.bind(null, "specialty_drink")}>
-            <Button type="submit" variant="outline" className="h-auto w-full flex-col gap-2 py-5">
-              <GlassWater className="size-6" />
-              <span className="font-medium">Specialty drink</span>
-              <span className="text-xs font-normal text-muted-foreground">
-                Ingredients + prose steps
-              </span>
-            </Button>
+            <ChoiceTile
+              type="submit"
+              icon={<GlassWater />}
+              label="Specialty drink"
+              description="Ingredients + prose steps"
+            />
           </form>
         </div>
       </DialogContent>

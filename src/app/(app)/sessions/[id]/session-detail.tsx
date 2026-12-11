@@ -28,6 +28,8 @@ import { StepsEditor } from "@/components/steps-editor";
 import { IngredientsEditor } from "@/components/ingredients-editor";
 import { TastingEditor } from "@/components/tasting-editor";
 import { ActionButton } from "@/components/action-button";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
 import { PhaseStepper, type PhaseKey, type PhaseStep } from "@/components/phase-stepper";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -138,7 +140,8 @@ export function SessionDetail({
       {canEdit && editingInstance ? (
         <div className="flex flex-col gap-5">
           {brewed ? (
-            <div className="grid gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6 sm:grid-cols-2 min-[60rem]:grid-cols-3">
+            <EditPanel>
+            <div className="grid gap-4 sm:grid-cols-2 min-[60rem]:grid-cols-3">
               <Field label="Method">
                 <Select defaultValue={methodId ?? NONE} onValueChange={pickMethod}>
                   <SelectTrigger size="touch" className="w-full"><SelectValue placeholder="Select…" /></SelectTrigger>
@@ -171,10 +174,11 @@ export function SessionDetail({
               </div>
               {iced && <NumberField label="Ice (g)" defaultValue={session.ice_grams} onCommit={(v) => save({ ice_grams: v })} />}
             </div>
+            </EditPanel>
           ) : (
-            <div className="rounded-2xl border border-edit-border bg-edit-surface p-6">
+            <EditPanel>
               <IngredientsEditor parentField="session_id" parentId={session.id} />
-            </div>
+            </EditPanel>
           )}
           <StepsEditor parentField="session_id" parentId={session.id} mode={session.recipe_type} />
         </div>
@@ -264,12 +268,14 @@ export function SessionDetail({
       {/* What used to be the Post-brew phase: how the brew went, before how it tasted. */}
       {brewed &&
         (canEdit ? (
-          <div className="grid gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6 sm:grid-cols-2 min-[60rem]:grid-cols-3">
+          <EditPanel>
+          <div className="grid gap-4 sm:grid-cols-2 min-[60rem]:grid-cols-3">
             <MmssField label="Total brew time (m:ss)" defaultSeconds={session.post_brew_total_time} onCommit={(v) => save({ post_brew_total_time: v })} />
             <div className="sm:col-span-2 min-[60rem]:col-span-3">
               <TextareaField label="Post-brew notes" defaultValue={session.post_brew_notes} onCommit={(v) => save({ post_brew_notes: v })} />
             </div>
           </div>
+          </EditPanel>
         ) : (
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
             <ViewRow label="Total brew time" value={session.post_brew_total_time != null ? secondsToMMSS(session.post_brew_total_time) : undefined} />
@@ -335,22 +341,21 @@ export function SessionDetail({
           <ArrowLeft className="size-4" />
           Back
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-3xl">{title}</h1>
-            <p className="text-sm text-muted-foreground">
-              {[
-                brewed && roastDate ? `roasted ${roastDate}` : null,
-                restedNow != null ? `${restedNow} days rested` : null,
-                complete && session.brewed_at
-                  ? `completed ${new Date(session.brewed_at).toLocaleDateString()}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <PageHeader
+          title={title}
+          description={
+            [
+              brewed && roastDate ? `roasted ${roastDate}` : null,
+              restedNow != null ? `${restedNow} days rested` : null,
+              complete && session.brewed_at
+                ? `completed ${new Date(session.brewed_at).toLocaleDateString()}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
+          action={
+          <>
             <Badge variant="secondary">{brewed ? "Brewed coffee" : "Specialty drink"}</Badge>
             <SessionStatusBadge status={session.status} />
             {complete &&
@@ -383,8 +388,9 @@ export function SessionDetail({
               <Trash2 />
               Delete
             </ActionButton>
-          </div>
-        </div>
+          </>
+          }
+        />
       </div>
 
       {complete ? (

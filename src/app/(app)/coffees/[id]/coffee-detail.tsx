@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
@@ -17,7 +17,6 @@ import { ReferenceSelect } from "@/components/reference-select";
 import { MultiReferenceSelect } from "@/components/multi-reference-select";
 import { ImageUpload } from "@/components/image-upload";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { SessionStatusBadge } from "@/components/status-badge";
 import {
   Select,
@@ -29,6 +28,9 @@ import {
 import { deleteCoffee } from "../actions";
 import { ActionButton } from "@/components/action-button";
 import { BagsSection } from "./bags-section";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
+import { Thumb } from "@/components/thumb";
 import { CoffeeFeedback, type FeedbackRow } from "./coffee-feedback";
 
 const NONE = "__none__";
@@ -148,29 +150,12 @@ export function CoffeeDetail({
       {mode === "view" ? (
         /* ---------- VIEW ---------- */
         <div className="flex flex-col gap-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-4">
-              {imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={imageUrl}
-                  alt=""
-                  className="size-24 shrink-0 rounded-xl border border-border object-cover"
-                />
-              ) : (
-                <div
-                  aria-hidden
-                  className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-border bg-muted"
-                >
-                  <ImagePlus className="size-6 text-muted-foreground" />
-                </div>
-              )}
-              <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="text-3xl">{row.name || "Untitled coffee"}</h1>
-                {subline && <p className="text-base text-muted-foreground">{subline}</p>}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+          <PageHeader
+            leading={<Thumb src={imageUrl} />}
+            title={row.name || "Untitled coffee"}
+            description={subline || undefined}
+            action={
+            <>
               <Button size="sm" variant="outline" onClick={startEdit}>
                 <Pencil />
                 Edit
@@ -185,8 +170,9 @@ export function CoffeeDetail({
                 <Trash2 />
                 Delete
               </ActionButton>
-            </div>
-          </div>
+            </>
+            }
+          />
 
           {/* Read grid — empty fields render nothing at all, no dashes or N/A. */}
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
@@ -245,25 +231,14 @@ export function CoffeeDetail({
       ) : (
         /* ---------- EDIT ----------
            Lavender panel: you can tell you are editing without reading a label. */
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Badge tone="bag-resting">Editing</Badge>
-              <span className="text-sm text-muted-foreground">
-                Changes save when you press Save.
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={save} disabled={busy}>
-                Save
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6 sm:grid-cols-2">
+        <EditPanel
+          title="Editing"
+          description="Changes save when you press Save."
+          onCancel={cancel}
+          onSave={save}
+          saving={busy}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <TextField
                 label="Name"
@@ -427,7 +402,7 @@ export function CoffeeDetail({
               </details>
             </div>
           </div>
-        </div>
+        </EditPanel>
       )}
 
       {/* Bags managed independently of the coffee form */}

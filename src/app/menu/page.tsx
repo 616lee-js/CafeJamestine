@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PublicMenuItem } from "@/lib/db-types";
 import { Logo } from "@/components/logo";
+import { EmptyPanel } from "@/components/empty-panel";
 import { MenuBoard } from "./menu-board";
 
 export const dynamic = "force-dynamic";
@@ -50,13 +51,9 @@ export default async function PublicMenuPage() {
       </header>
 
       {unreachable ? (
-        <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
-          Can&apos;t load the menu right now — please try again shortly.
-        </p>
+        <EmptyPanel>Can&apos;t load the menu right now — please try again shortly.</EmptyPanel>
       ) : menu.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
-          Nothing on the menu just yet.
-        </p>
+        <EmptyPanel>Nothing on the menu just yet.</EmptyPanel>
       ) : (
         <MenuBoard items={menu} orderingOpen={orderingOpen} />
       )}

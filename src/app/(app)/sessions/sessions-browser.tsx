@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
+import { FilterBar } from "@/components/filter-bar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SessionStatusBadge } from "@/components/status-badge";
@@ -132,17 +134,19 @@ export function SessionsBrowser({ rows }: { rows: SessionRow[] }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl">Sessions</h1>
-        <Button asChild>
-          <Link href="/sessions/new">
-            <Plus />
-            Start a session
-          </Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Sessions"
+        action={
+          <Button asChild>
+            <Link href="/sessions/new">
+              <Plus />
+              Start a session
+            </Link>
+          </Button>
+        }
+      />
 
-      <FilterBar
+      <SessionFilters
         filters={filters}
         defaults={defaults}
         set={set}
@@ -236,7 +240,7 @@ export function SessionsBrowser({ rows }: { rows: SessionRow[] }) {
  * Collapsed by default. Collapsed it still reports what is being filtered, so a narrowed list
  * can never be mistaken for an empty one.
  */
-function FilterBar({
+function SessionFilters({
   filters,
   defaults,
   set,
@@ -313,36 +317,20 @@ function FilterBar({
           <div className="flex flex-col gap-4 sm:flex-row sm:gap-8">
             <div className="flex flex-col gap-1.5">
               <Label>Status</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {STATUS_SCOPES.map((s) => (
-                  <Button
-                    key={s.v}
-                    size="xs"
-                    variant={filters.status === s.v ? "default" : "outline"}
-                    aria-pressed={filters.status === s.v}
-                    onClick={() => set("status", s.v)}
-                  >
-                    {s.label}
-                  </Button>
-                ))}
-              </div>
+              <FilterBar
+                options={STATUS_SCOPES.map((s) => ({ value: s.v, label: s.label }))}
+                value={filters.status}
+                onChange={(v) => set("status", v as Filters["status"])}
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">
               <Label>Type</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {TYPE_SCOPES.map((t) => (
-                  <Button
-                    key={t.v}
-                    size="xs"
-                    variant={filters.type === t.v ? "default" : "outline"}
-                    aria-pressed={filters.type === t.v}
-                    onClick={() => set("type", t.v)}
-                  >
-                    {t.label}
-                  </Button>
-                ))}
-              </div>
+              <FilterBar
+                options={TYPE_SCOPES.map((t) => ({ value: t.v, label: t.label }))}
+                value={filters.type}
+                onChange={(v) => set("type", v as Filters["type"])}
+              />
             </div>
           </div>
 

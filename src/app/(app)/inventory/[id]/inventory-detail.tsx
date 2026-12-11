@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { InventoryItem } from "@/lib/db-types";
@@ -19,7 +19,9 @@ import {
 import { ImageUpload } from "@/components/image-upload";
 import { ReferenceSelect } from "@/components/reference-select";
 import { ActionButton } from "@/components/action-button";
-import { Badge } from "@/components/ui/badge";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
+import { Thumb } from "@/components/thumb";
 import { Button } from "@/components/ui/button";
 import { deleteInventoryItem } from "../actions";
 
@@ -116,29 +118,12 @@ export function InventoryDetail({
 
       {mode === "view" ? (
         <div className="flex flex-col gap-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-4">
-              {imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={imageUrl}
-                  alt=""
-                  className="size-24 shrink-0 rounded-xl border border-border object-cover"
-                />
-              ) : (
-                <div
-                  aria-hidden
-                  className="flex size-24 shrink-0 items-center justify-center rounded-xl border border-border bg-muted"
-                >
-                  <ImagePlus className="size-6 text-muted-foreground" />
-                </div>
-              )}
-              <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="text-3xl">{row.name || "Untitled item"}</h1>
-                {subline && <p className="text-base text-muted-foreground">{subline}</p>}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+          <PageHeader
+            leading={<Thumb src={imageUrl} />}
+            title={row.name || "Untitled item"}
+            description={subline || undefined}
+            action={
+            <>
               <Button size="sm" variant="outline" onClick={startEdit}>
                 <Pencil />
                 Edit
@@ -156,8 +141,9 @@ export function InventoryDetail({
                 <Trash2 />
                 Delete
               </ActionButton>
-            </div>
-          </div>
+            </>
+            }
+          />
 
           <div className="flex min-h-11 w-fit items-center gap-3 rounded-lg border border-border bg-card px-3 py-2">
             <span className="text-sm text-muted-foreground">Stock</span>
@@ -185,25 +171,15 @@ export function InventoryDetail({
           <ViewRow label="Notes" value={row.notes} />
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Badge tone="bag-resting">Editing</Badge>
-              <span className="text-sm text-muted-foreground">
-                Changes save when you press Save.
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={cancel} disabled={busy}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={save} disabled={busy}>
-                Save
-              </Button>
-            </div>
-          </div>
+        <EditPanel
+          title="Editing"
+          description="Changes save when you press Save."
+          onCancel={cancel}
+          onSave={save}
+          saving={busy}
+        >
 
-          <div className="grid gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <TextField
                 label="Name"
@@ -281,7 +257,7 @@ export function InventoryDetail({
               <TextareaField label="Notes" defaultValue={draft.notes} onCommit={(v) => set({ notes: v })} />
             </div>
           </div>
-        </div>
+        </EditPanel>
       )}
     </div>
   );

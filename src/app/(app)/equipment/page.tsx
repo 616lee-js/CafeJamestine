@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { createEquipment } from "./actions";
 
@@ -31,15 +32,17 @@ export default async function EquipmentPage() {
 
   return (
     <div className="flex max-w-[var(--detail-measure)] flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl">Equipment</h1>
-        <form action={createEquipment}>
-          <Button type="submit" size="sm">
-            <Plus />
-            New
-          </Button>
-        </form>
-      </div>
+      <PageHeader
+        title="Equipment"
+        action={
+          <form action={createEquipment}>
+            <Button type="submit" size="sm">
+              <Plus />
+              New
+            </Button>
+          </form>
+        }
+      />
 
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No equipment yet.</p>

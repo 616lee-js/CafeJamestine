@@ -7,6 +7,7 @@ import type { BagStatus } from "@/lib/db-types";
 import { coffeeGroup, coffeeStatus, isIncomplete, type CoffeeGroup } from "@/lib/compute";
 import { Button } from "@/components/ui/button";
 import { ListRail, RailGroup, RailItem } from "@/components/list-rail";
+import { FilterBar } from "@/components/filter-bar";
 import { BagStatusBadge } from "@/components/status-badge";
 import { createCoffee } from "./actions";
 
@@ -27,6 +28,7 @@ const GROUP_LABELS: Record<CoffeeGroup, string> = {
 };
 
 /** Finished coffees are the long tail; the default view is what is on the shelf now. */
+const INCOMPLETE = "__incomplete__";
 const DEFAULT_SHOWN: CoffeeGroup[] = ["active", "storage"];
 
 export function CoffeeListRail({ coffees }: { coffees: Coffee[] }) {
@@ -68,31 +70,19 @@ export function CoffeeListRail({ coffees }: { coffees: Coffee[] }) {
       }
       filters={
         <>
-          {GROUPS.map((g) => (
-            <Button
-              key={g}
-              type="button"
-              variant={shown.has(g) ? "default" : "outline"}
-              size="xs"
-              aria-pressed={shown.has(g)}
-              // Incomplete is its own view; the group toggles don't apply while it is open.
-              disabled={showIncomplete}
-              onClick={() => toggle(g)}
-            >
-              {GROUP_LABELS[g]}
-            </Button>
-          ))}
-          {incomplete.length > 0 && (
-            <Button
-              type="button"
-              variant={showIncomplete ? "default" : "outline"}
-              size="xs"
-              aria-pressed={showIncomplete}
-              onClick={() => setShowIncomplete((v) => !v)}
-            >
-              Incomplete
-            </Button>
-          )}
+          {/* Several groups can be on at once. Incomplete is its own view, so the group
+              toggles don't apply (and are disabled) while it is open. */}
+          <FilterBar
+            options={[
+              ...GROUPS.map((g) => ({ value: g, label: GROUP_LABELS[g], disabled: showIncomplete })),
+              ...(incomplete.length > 0 ? [{ value: INCOMPLETE, label: "Incomplete" }] : []),
+            ]}
+            value={[...shown, ...(showIncomplete ? [INCOMPLETE] : [])]}
+            onChange={(v) => {
+              if (v === INCOMPLETE) setShowIncomplete((x) => !x);
+              else toggle(v as CoffeeGroup);
+            }}
+          />
         </>
       }
     >

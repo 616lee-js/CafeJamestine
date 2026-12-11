@@ -4,8 +4,8 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Star } from "lucide-react";
 import type { RecipeType } from "@/lib/db-types";
-import { Button } from "@/components/ui/button";
 import { ListRail, RailGroup, RailItem } from "@/components/list-rail";
+import { FilterBar } from "@/components/filter-bar";
 import { NewRecipeButton } from "./new-recipe-button";
 
 export type RecipeListItem = {
@@ -60,17 +60,13 @@ export function RecipeList({ recipes }: { recipes: RecipeListItem[] }) {
     <ListRail
       title="Recipes"
       action={<NewRecipeButton />}
-      filters={SCOPES.map((o) => (
-        <Button
-          key={o.v}
-          size="xs"
-          variant={scope === o.v ? "default" : "outline"}
-          aria-pressed={scope === o.v}
-          onClick={() => setScope(o.v)}
-        >
-          {o.label}
-        </Button>
-      ))}
+      filters={
+        <FilterBar
+          options={SCOPES.map((o) => ({ value: o.v, label: o.label }))}
+          value={scope}
+          onChange={(v) => setScope(v as ScopeFilter)}
+        />
+      }
     >
       {filtered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No recipes match.</p>

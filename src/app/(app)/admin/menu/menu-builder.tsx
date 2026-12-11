@@ -54,6 +54,12 @@ import { ActionButton } from "@/components/action-button";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
+import { EmptyPanel } from "@/components/empty-panel";
+import { EditPanel } from "@/components/edit-panel";
+import { PageHeader } from "@/components/page-header";
+import { MenuItemCard } from "@/components/menu-item-card";
+// Aliased: `MenuSection` is also the section ROW type from db-types.
+import { MenuSection as MenuSectionBlock } from "@/components/menu-section";
 import {
   createMenuItem,
   createMenuSection,
@@ -326,37 +332,38 @@ export function MenuBuilder({
     <div className="flex flex-col gap-6">
       {/* Title and Edit/Preview span the full width ABOVE the split, so the toggle stays put
           when an item opens on the right. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl">Menu</h1>
-          <p className="text-sm text-muted-foreground">
+      <PageHeader
+        title="Menu"
+        description={
+          <>
             What visitors see at <span className="font-mono">/menu</span>. Presence on the menu
             is availability — remove an item to take it off.
-          </p>
-        </div>
-
-        {/* Edit vs. preview: the edit view shows the machinery, the preview shows the menu. */}
-        <div className="flex items-center gap-1 rounded-full border border-border bg-surface-sunken p-1">
-          <Button
-            size="sm"
-            variant={mode === "edit" ? "default" : "ghost"}
-            aria-pressed={mode === "edit"}
-            onClick={() => setMode("edit")}
-          >
-            <Pencil />
-            Edit
-          </Button>
-          <Button
-            size="sm"
-            variant={mode === "preview" ? "default" : "ghost"}
-            aria-pressed={mode === "preview"}
-            onClick={() => setMode("preview")}
-          >
-            <Eye />
-            Preview
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        action={
+          /* Edit vs. preview: the edit view shows the machinery, the preview shows the menu. */
+          <div className="flex items-center gap-1 rounded-full border border-border bg-surface-sunken p-1">
+            <Button
+              size="sm"
+              variant={mode === "edit" ? "default" : "ghost"}
+              aria-pressed={mode === "edit"}
+              onClick={() => setMode("edit")}
+            >
+              <Pencil />
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant={mode === "preview" ? "default" : "ghost"}
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+            >
+              <Eye />
+              Preview
+            </Button>
+          </div>
+        }
+      />
 
     <div className={cn("grid items-start gap-8", split ? "grid-cols-2" : "grid-cols-1")}>
     <div className="flex min-w-0 flex-col gap-6">
@@ -420,9 +427,7 @@ export function MenuBuilder({
           </div>
 
           {ordered.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
-              Nothing on the menu yet.
-            </p>
+            <EmptyPanel>Nothing on the menu yet.</EmptyPanel>
           ) : (
             <DndContext
               sensors={sensors}
@@ -470,7 +475,7 @@ export function MenuBuilder({
                             }
                             editPanel={
                               <div className="flex flex-col gap-4">
-                                <EditPanel
+                                <ItemEditor
                                   item={item}
                                   sections={sections}
                                   options={optionsFor(item.item_type)}
@@ -511,7 +516,7 @@ export function MenuBuilder({
           it stays in view while the sections scroll. */}
       {split && selected && (
         <aside className="sticky top-[calc(var(--topbar-height)+1.5rem)] flex min-w-0 flex-col gap-4">
-          <EditPanel
+          <ItemEditor
             key={selected.id}
             item={selected}
             sections={sections}
@@ -543,49 +548,30 @@ function MenuPreview({ groups }: { groups: Group[] }) {
         hidden here, as they are there. Nothing on this page places an order.
       </p>
 
-      <div className="rounded-2xl border border-border bg-surface-sunken p-6">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-          <header className="flex flex-col items-center gap-3 text-center">
-            <Logo size={56} />
-            <h2 className="text-4xl leading-[1.05] tracking-tight">Café Jamestine</h2>
-            <p className="text-base text-muted-foreground">
-              Pick something and we&apos;ll get it going.
-            </p>
+      {/* Built from the same MenuSection / MenuItemCard as /menu, with the same header, so
+          the preview IS the visitor's view (minus anything that orders). */}
+      <div className="rounded-xl border border-border bg-surface-sunken p-4">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+          <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
+            <Logo size={40} />
+            <h2 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h2>
+            <p className="text-base text-muted-foreground">Menu</p>
           </header>
 
           {live.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
-              Nothing on the menu just yet.
-            </p>
+            <EmptyPanel>Nothing on the menu just yet.</EmptyPanel>
           ) : (
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-6">
               {live.map((g) => (
-                <section key={g.section?.id ?? "unsectioned"} className="flex flex-col gap-3">
-                  {g.section && (
-                    <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                      {g.section.name}
-                    </h3>
-                  )}
-                  <ul className="flex flex-col gap-3">
-                    {g.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5 shadow-sm"
-                      >
-                        <span className="flex min-w-0 flex-col gap-1">
-                          <span className="font-display text-lg font-semibold tracking-snug text-heading">
-                            {item.public_name}
-                          </span>
-                          {item.public_description && (
-                            <span className="text-sm text-muted-foreground">
-                              {item.public_description}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                <MenuSectionBlock key={g.section?.id ?? "unsectioned"} title={g.section?.name}>
+                  {g.items.map((item) => (
+                    <MenuItemCard
+                      key={item.id}
+                      name={item.public_name}
+                      description={item.public_description}
+                    />
+                  ))}
+                </MenuSectionBlock>
               ))}
             </div>
           )}
@@ -1078,7 +1064,7 @@ function ReadRow({
   );
 }
 
-function EditPanel({
+function ItemEditor({
   item,
   sections,
   options,
@@ -1096,15 +1082,34 @@ function EditPanel({
   const [source, setSource] = useState(sourceIdOf(item));
   const [busy, setBusy] = useState(false);
 
-  return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-edit-border bg-edit-surface p-6">
-      <div className="flex items-center gap-3">
-        <Badge tone="bag-resting">Editing</Badge>
-        <span className="text-sm text-muted-foreground">
-          Changes save when you press Save.
-        </span>
-      </div>
+  async function save() {
+    setBusy(true);
+    const saved = await run(
+      () =>
+        updateMenuItem(item.id, {
+          public_name: name.trim(),
+          public_description: description.trim() === "" ? null : description.trim(),
+          is_on_menu: onMenu,
+          menu_section_id: section === NO_SECTION ? null : section,
+          coffee_id: item.item_type === "coffee" ? source : null,
+          recipe_id: item.item_type === "specialty" ? source : null,
+          inventory_item_id: item.item_type === "inventory" ? source : null,
+        }),
+      "Could not save that item.",
+    );
+    setBusy(false);
+    if (saved) onDone();
+  }
 
+  return (
+    <EditPanel
+      title="Editing"
+      description="Changes save when you press Save."
+      onCancel={onDone}
+      onSave={save}
+      saving={busy}
+      saveDisabled={name.trim() === ""}
+    >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`name-${item.id}`}>Menu name</Label>
         <Input
@@ -1171,37 +1176,7 @@ function EditPanel({
           {onMenu ? "Showing" : "Hidden"}
         </Button>
       </div>
-
-      <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy || name.trim() === ""}
-          onClick={async () => {
-            setBusy(true);
-            const saved = await run(
-              () =>
-                updateMenuItem(item.id, {
-                  public_name: name.trim(),
-                  public_description: description.trim() === "" ? null : description.trim(),
-                  is_on_menu: onMenu,
-                  menu_section_id: section === NO_SECTION ? null : section,
-                  coffee_id: item.item_type === "coffee" ? source : null,
-                  recipe_id: item.item_type === "specialty" ? source : null,
-                  inventory_item_id: item.item_type === "inventory" ? source : null,
-                }),
-              "Could not save that item.",
-            );
-            setBusy(false);
-            if (saved) onDone();
-          }}
-        >
-          Save
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }
 

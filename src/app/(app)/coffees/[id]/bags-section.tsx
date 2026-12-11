@@ -19,6 +19,7 @@ import {
 import { DateField, MoneyField, TextareaField, ViewRow } from "@/components/fields";
 import { formatMoney } from "@/lib/format";
 import { ActionButton } from "@/components/action-button";
+import { EditPanel } from "@/components/edit-panel";
 import { Button } from "@/components/ui/button";
 import { BagStatusBadge } from "@/components/status-badge";
 import {
@@ -358,8 +359,8 @@ function BagCard({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
-              <div className="grid gap-5 sm:grid-cols-2">
+            <EditPanel onCancel={() => setEditing(false)} onSave={save}>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <DateField
                   label="Roast date"
                   defaultValue={draft.roast_date ?? null}
@@ -376,15 +377,7 @@ function BagCard({
                 defaultValue={draft.notes ?? null}
                 onCommit={(v) => setDraft((d) => ({ ...d, notes: v }))}
               />
-              <div className="flex gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  Cancel
-                </Button>
-                <Button size="sm" onClick={save}>
-                  Save
-                </Button>
-              </div>
-            </div>
+            </EditPanel>
           )}
 
           {/* Status timeline */}

@@ -7,6 +7,7 @@ import type { TastingCategory } from "@/lib/db-types";
 import { RatingField } from "@/components/fields";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { EditPanel } from "@/components/edit-panel";
 
 type EntryState = { id?: string; rating: number | null; notes: string };
 
@@ -109,16 +110,15 @@ export function TastingEditor({
 
   return (
     <div className="grid items-start gap-6 min-[60rem]:grid-cols-[20rem_1fr]">
-      {/* The forward-looking note. */}
-      <div
-        className={
-          readOnly
-            ? "flex flex-col gap-5 rounded-2xl border border-border bg-card p-6"
-            : "flex flex-col gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6"
-        }
-      >
-        {nextTimeField}
-      </div>
+      {/* The forward-looking note. Editable: the shared lavender EditPanel (it autosaves, so
+          no header); read-only: a plain card. */}
+      {readOnly ? (
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+          {nextTimeField}
+        </div>
+      ) : (
+        <EditPanel>{nextTimeField}</EditPanel>
+      )}
 
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">

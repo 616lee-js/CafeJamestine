@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { ReferenceTable } from "@/lib/db-types";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/chip";
 
 type Row = { id: string; name: string; country?: string | null };
 
@@ -196,28 +197,20 @@ function RefChip({
   }
 
   return (
-    <li className="flex items-center gap-1 rounded-full border border-border bg-card py-1 pr-1 pl-3">
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="text-sm text-heading"
-        aria-label={`Rename ${row.name}`}
-      >
-        {row.name}
-        {row.country && (
-          <span className="ml-1.5 text-xs text-muted-foreground">{row.country}</span>
-        )}
-      </button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className="rounded-full text-muted-foreground hover:text-destructive"
-        onClick={() => onDelete(row.id)}
-        aria-label={`Delete ${row.name}`}
-      >
-        <X />
-      </Button>
+    <li>
+      <Chip onRemove={() => onDelete(row.id)} removeLabel={`Delete ${row.name}`}>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="text-heading"
+          aria-label={`Rename ${row.name}`}
+        >
+          {row.name}
+          {row.country && (
+            <span className="ml-1.5 text-xs text-muted-foreground">{row.country}</span>
+          )}
+        </button>
+      </Chip>
     </li>
   );
 }
