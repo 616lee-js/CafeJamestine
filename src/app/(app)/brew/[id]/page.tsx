@@ -64,19 +64,13 @@ export default async function BrewPage({
     session.coffee_bags?.coffees?.name ?? session.recipes?.name ?? "Session";
   const subtitle = [session.brew_methods?.name, grinder?.name].filter(Boolean).join(" · ");
 
-  const params_ = [
-    { caption: "Dose", value: session.dose_grams, unit: "g" },
-    { caption: "Water", value: session.water_grams, unit: "g" },
-    { caption: "Temp", value: session.water_temp_celsius, unit: "°C" },
-    { caption: "Grind", value: session.grind_setting, unit: null },
-  ];
-
-  // Brew mode is read from a mount mid-pour, so the whole recipe must be visible at a glance.
-  // Everything is a FIXED size (the brew-* type tokens and --brew-row), the same at every step
-  // count: ten steps fit an iPad in landscape with room to spare. Should a recipe ever run
-  // longer, the steps area scrolls rather than squeezing or cutting rows.
+  // The pour-steps view: read from a mount mid-pour, so it carries only what is needed while
+  // pouring — the steps. Dose, water, temperature and grind belong to the Plan phase, not here.
+  // It sits inside the app shell (the global header stays), and fills exactly the viewport left
+  // beneath it: the negative margins cancel the shell's vertical padding. Sizes are fixed; a
+  // recipe longer than the screen scrolls its steps rather than squeezing them.
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+    <div className="-mt-6 -mb-12 flex h-[calc(100dvh-var(--topbar-height))] flex-col overflow-hidden">
       <header className="flex shrink-0 items-center justify-between border-b border-border px-6 py-2">
         <Link
           href={`/sessions/${id}`}
@@ -93,35 +87,14 @@ export default async function BrewPage({
         </span>
       </header>
 
-      <main className="mx-auto flex w-full min-h-0 max-w-[var(--brew-measure)] flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
+      {/* A div, not <main>: the app shell already provides the page's one <main>. */}
+      <div className="mx-auto flex w-full min-h-0 max-w-[var(--brew-measure)] flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
         {/* Title and method share one baseline row. */}
         <div className="flex shrink-0 flex-wrap items-baseline gap-x-3">
           <h1 className="font-display text-brew-title font-semibold tracking-tight text-heading">
             {title}
           </h1>
           {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-        </div>
-
-        {/* Parameter tiles — the numbers you read from across the bar. */}
-        <div className="grid shrink-0 grid-cols-2 gap-2 min-[40rem]:grid-cols-4">
-          {params_.map((p) => (
-            <div
-              key={p.caption}
-              className="flex items-baseline justify-between rounded-xl border border-border bg-card px-4 py-3"
-            >
-              <span className="text-brew-label font-semibold uppercase tracking-wide text-muted-foreground">
-                {p.caption}
-              </span>
-              <span className="flex items-baseline gap-1">
-                <span className="font-display text-brew-value font-semibold tabular-nums text-heading">
-                  {p.value ?? "—"}
-                </span>
-                {p.unit && p.value != null && (
-                  <span className="text-base font-medium text-muted-foreground">{p.unit}</span>
-                )}
-              </span>
-            </div>
-          ))}
         </div>
 
         <span className="shrink-0 text-brew-label font-semibold uppercase tracking-wide text-muted-foreground">
@@ -146,7 +119,7 @@ export default async function BrewPage({
             ))}
           </ol>
         )}
-      </main>
+      </div>
 
       <footer className="shrink-0 border-t border-border bg-background px-6 py-2">
         <div className="mx-auto w-full max-w-[var(--brew-measure)]">
