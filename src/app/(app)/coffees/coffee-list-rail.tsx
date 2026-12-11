@@ -142,7 +142,9 @@ function Group({
             key={c.id}
             href={`/coffees/${c.id}`}
             name={c.name || "Untitled coffee"}
-            meta={[c.roaster, c.country].filter(Boolean).join(" · ") || null}
+            // Country directly under the name, roaster beneath it — each on its own line, so a
+            // long roaster name can no longer truncate the country away.
+            meta={[c.country, c.roaster]}
             selected={c.id === selectedId}
             trailing={status ? <BagStatusBadge status={status} /> : undefined}
           />

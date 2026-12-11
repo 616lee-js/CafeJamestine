@@ -52,7 +52,8 @@ export function RailItem({
 }: {
   href: string;
   name: string;
-  meta?: string | null;
+  /** One line, or several: each non-empty entry gets its own line under the name. */
+  meta?: string | null | (string | null | undefined)[];
   /** Status pill, star, or similar. Right-aligned. */
   trailing?: React.ReactNode;
   selected?: boolean;
@@ -76,9 +77,13 @@ export function RailItem({
           >
             {name}
           </span>
-          {meta && (
-            <span className="truncate text-xs text-muted-foreground">{meta}</span>
-          )}
+          {(Array.isArray(meta) ? meta : [meta])
+            .filter((line): line is string => !!line)
+            .map((line, i) => (
+              <span key={i} className="truncate text-xs text-muted-foreground">
+                {line}
+              </span>
+            ))}
         </span>
         {trailing && <span className="shrink-0">{trailing}</span>}
       </Link>
