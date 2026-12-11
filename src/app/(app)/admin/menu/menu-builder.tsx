@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
   Coffee,
   Eye,
   GlassWater,
+  ExternalLink,
   GripVertical,
   Leaf,
   Pencil,
@@ -17,7 +19,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -51,6 +54,7 @@ import { actionError, thrownMessage } from "@/lib/action-result";
 import { ActionButton } from "@/components/action-button";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/client";
 import {
   createMenuItem,
   createMenuSection,
@@ -63,6 +67,56 @@ import {
 } from "../actions";
 
 export type SourceOption = { id: string; label: string; meta: string | null };
+
+/**
+ * The whole card is the drag handle, so a press that lands on one of the card's own controls
+ * (section picker, Edit, delete) must stay a press on that control. Anything interactive other
+ * than the card itself opts out.
+ */
+const CONTROLS = "button, a, input, textarea, select, [role='combobox'], [role='menuitem'], [data-no-drag]";
+function startsOnControl(event: { target: EventTarget | null; currentTarget: EventTarget | null }) {
+  const hit = (event.target as Element | null)?.closest?.(CONTROLS);
+  return !!hit && hit !== event.currentTarget;
+}
+
+/** Mouse: press anywhere on a card and move a few pixels. */
+class CardMouseSensor extends MouseSensor {
+  static activators: typeof MouseSensor.activators = [
+    {
+      eventName: "onMouseDown",
+      handler: (event, ...rest) =>
+        !startsOnControl(event) && MouseSensor.activators[0].handler(event, ...rest),
+    },
+  ];
+}
+
+/**
+ * Touch: press and HOLD. A delay rather than a distance, so an ordinary swipe across the cards
+ * still scrolls the page on the iPad; the card only lifts once the finger has rested on it.
+ */
+class CardTouchSensor extends TouchSensor {
+  static activators: typeof TouchSensor.activators = [
+    {
+      eventName: "onTouchStart",
+      handler: (event, ...rest) =>
+        !startsOnControl(event) && TouchSensor.activators[0].handler(event, ...rest),
+    },
+  ];
+}
+
+/** Wide enough for the item panel to sit beside the list instead of replacing the row. */
+const WIDE = "(min-width: 60rem)";
+function useIsWide() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(WIDE);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => false,
+  );
+}
 
 const TYPE_LABEL: Record<MenuItemType, string> = {
   coffee: "Coffee",
@@ -157,7 +211,10 @@ export function MenuBuilder({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [adding, setAdding] = useState<MenuItemType | null>(null);
   const [sourceId, setSourceId] = useState<string>("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // The item open for editing. On a wide screen it opens in the panel beside the list (with
+  // what it links to); on a narrow one it replaces its row, as before.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const wide = useIsWide();
 
   // Drag is optimistic: the list reorders under the finger and the write follows.
   //
@@ -175,9 +232,10 @@ export function MenuBuilder({
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
   const sensors = useSensors(
-    // A few pixels of movement before a drag starts, so tapping the buttons on a row still
-    // registers as a tap rather than the beginning of a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Mouse: a few pixels of movement before a drag starts, so a plain click still opens the
+    // item. Touch: a short press-and-hold, so a swipe still scrolls.
+    useSensor(CardMouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(CardTouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -255,8 +313,20 @@ export function MenuBuilder({
     })();
   }
 
+  const selected = ordered.find((i) => i.id === selectedId) ?? null;
+  const showPane = wide && mode === "edit";
+
   return (
-    <div className="flex max-w-[var(--detail-measure)] flex-col gap-6">
+    <div
+      className={cn(
+        "flex flex-col gap-6",
+        showPane
+          ? // The panel gets a real working width; the list takes whatever is left.
+            "grid grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] items-start gap-8"
+          : "max-w-[var(--detail-measure)]",
+      )}
+    >
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl">Menu</h1>
@@ -379,14 +449,15 @@ export function MenuBuilder({
                               item={item}
                               sections={sections}
                               sourceLabel={sourceLabels[item.id]}
-                              editing={editingId === item.id}
-                              onEdit={() => setEditingId(item.id)}
+                              selected={selectedId === item.id}
+                              inline={!wide && selectedId === item.id}
+                              onSelect={() => setSelectedId(item.id)}
                               editPanel={
                                 <EditPanel
                                   item={item}
                                   sections={sections}
                                   options={optionsFor(item.item_type)}
-                                  onDone={() => setEditingId(null)}
+                                  onDone={() => setSelectedId(null)}
                                 />
                               }
                             />
@@ -412,6 +483,32 @@ export function MenuBuilder({
             </DndContext>
           )}
         </>
+      )}
+    </div>
+
+      {/* The right-hand panel: the open item's editor, and what it links to. Sticky, so it
+          stays in view while the list scrolls. */}
+      {showPane && (
+        <aside className="sticky top-[calc(var(--topbar-height)+1.5rem)] flex min-w-0 flex-col gap-4">
+          {selected ? (
+            <>
+              <EditPanel
+                key={selected.id}
+                item={selected}
+                sections={sections}
+                options={optionsFor(selected.item_type)}
+                onDone={() => setSelectedId(null)}
+              />
+              <LinkedSource key={`${selected.item_type}:${sourceIdOf(selected)}`} item={selected} />
+            </>
+          ) : (
+            <div className="flex min-h-60 items-center justify-center rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                Select an item to edit it and see what it links to.
+              </p>
+            </div>
+          )}
+        </aside>
       )}
     </div>
   );
@@ -833,23 +930,26 @@ function GroupDropZone({
 }
 
 /**
- * One draggable row. The grip is the only drag activator: making the whole row draggable would
- * fight every button and select inside it, and on a touch screen there would be no way to
- * scroll the page past a long menu.
+ * One menu item in the builder. The WHOLE card is the drag handle: press anywhere on it and
+ * move (mouse), or press and hold (touch). Its own controls — section picker, Edit, delete —
+ * stay ordinary controls, and a plain click opens the item.
  */
 function SortableRow({
   item,
   sections,
   sourceLabel,
-  editing,
-  onEdit,
+  selected,
+  inline,
+  onSelect,
   editPanel,
 }: {
   item: MenuItem;
   sections: MenuSection[];
   sourceLabel: string;
-  editing: boolean;
-  onEdit: () => void;
+  selected: boolean;
+  /** Narrow screens: the editor replaces the row instead of opening in the side panel. */
+  inline: boolean;
+  onSelect: () => void;
   editPanel: React.ReactNode;
 }) {
   const {
@@ -860,25 +960,7 @@ function SortableRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: item.id, disabled: editing });
-
-  const handle = (
-    <button
-      type="button"
-      ref={setActivatorNodeRef}
-      {...attributes}
-      {...listeners}
-      aria-label={`Reorder ${item.public_name}`}
-      title="Drag to reorder, or move between sections"
-      // touch-action: none is required, not cosmetic: without it iOS Safari claims the gesture
-      // for scrolling and the drag never starts. This app is iPad-first, so that is the case
-      // that matters most.
-      style={{ touchAction: "none" }}
-      className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-heading active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-    >
-      <GripVertical className="size-4" />
-    </button>
-  );
+  } = useSortable({ id: item.id, disabled: inline });
 
   return (
     <li
@@ -887,15 +969,17 @@ function SortableRow({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn("list-none", isDragging && "relative z-10 opacity-50")}
     >
-      {editing ? (
+      {inline ? (
         editPanel
       ) : (
         <ReadRow
           item={item}
           sections={sections}
           sourceLabel={sourceLabel}
-          handle={handle}
-          onEdit={onEdit}
+          selected={selected}
+          onSelect={onSelect}
+          dragRef={setActivatorNodeRef}
+          dragProps={{ ...attributes, ...listeners }}
         />
       )}
     </li>
@@ -906,20 +990,39 @@ function ReadRow({
   item,
   sections,
   sourceLabel,
-  handle,
-  onEdit,
+  selected,
+  onSelect,
+  dragRef,
+  dragProps,
 }: {
   item: MenuItem;
   sections: MenuSection[];
   sourceLabel: string;
-  handle: React.ReactNode;
-  onEdit: () => void;
+  selected: boolean;
+  onSelect: () => void;
+  dragRef: (el: HTMLElement | null) => void;
+  dragProps: React.HTMLAttributes<HTMLElement>;
 }) {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4">
-      {handle}
+    <div
+      ref={dragRef}
+      {...dragProps}
+      aria-label={`${item.public_name}. Drag to reorder or move between sections.`}
+      aria-current={selected ? "true" : undefined}
+      // A click on the card itself opens it; clicks on its own controls do only what they say.
+      onClick={(e) => {
+        if (!startsOnControl(e)) onSelect();
+      }}
+      className={cn(
+        // select-none + no touch callout: a press-and-hold is a drag here, not a text selection.
+        "flex cursor-grab items-start justify-between gap-3 rounded-lg border bg-card p-4 select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        selected ? "border-primary bg-surface-selected" : "border-border hover:bg-muted/40",
+      )}
+    >
+      {/* No longer the only place to grab — just a cue that the card moves. */}
+      <GripVertical aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-heading">{item.public_name}</span>
@@ -931,7 +1034,7 @@ function ReadRow({
         )}
         <p className="text-xs text-muted-foreground">Links to {sourceLabel}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 cursor-default items-center gap-1">
         {/* Filing an item is the common operation, so it belongs on the row itself. It used to
             live only inside the Edit panel, which meant grouping eight items took eight trips
             through a form — the reason sections looked like they did nothing. */}
@@ -961,7 +1064,7 @@ function ReadRow({
             </SelectContent>
           </Select>
         )}
-        <Button variant="outline" size="sm" onClick={onEdit}>
+        <Button variant="outline" size="sm" onClick={onSelect}>
           <Pencil />
           Edit
         </Button>
@@ -1108,4 +1211,168 @@ function EditPanel({
       </div>
     </div>
   );
+}
+
+type LinkedView = {
+  kind: string;
+  name: string;
+  href: string;
+  /** Short facts, one line each, in reading order. Empty ones are left out. */
+  lines: string[];
+  /** A labelled list (a specialty drink's ingredients). */
+  list?: { name: string; amount: string | null }[];
+  notes: string | null;
+};
+
+/**
+ * What a menu item points at — the coffee, recipe or inventory item behind it — read live, so
+ * the panel shows the source as it is now, with a link through to it.
+ */
+function LinkedSource({ item }: { item: MenuItem }) {
+  const [view, setView] = useState<LinkedView | null>(null);
+  const [missing, setMissing] = useState(false);
+  const sourceId = sourceIdOf(item);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadLinked(item.item_type, sourceId).then((v) => {
+      if (cancelled) return;
+      if (v) setView(v);
+      else setMissing(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.item_type, sourceId]);
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+      <span className="eyebrow">Linked {view?.kind ?? TYPE_LABEL[item.item_type].toLowerCase()}</span>
+      {missing ? (
+        <p className="text-sm text-muted-foreground">The linked item can&apos;t be found.</p>
+      ) : !view ? (
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-display text-lg font-semibold tracking-snug text-heading">
+                {view.name}
+              </span>
+              {view.lines.map((l, i) => (
+                <span key={i} className="text-sm text-muted-foreground">
+                  {l}
+                </span>
+              ))}
+            </div>
+            <Button asChild size="sm" variant="outline" className="shrink-0">
+              <Link href={view.href}>
+                Open
+                <ExternalLink />
+              </Link>
+            </Button>
+          </div>
+          {view.list && view.list.length > 0 && (
+            <dl className="flex flex-col gap-1">
+              {view.list.map((row, i) => (
+                <div
+                  key={i}
+                  className="flex items-baseline justify-between gap-4 border-b border-dotted border-border pb-1 last:border-0"
+                >
+                  <dt className="text-sm text-heading">{row.name}</dt>
+                  <dd className="shrink-0 text-sm tabular-nums text-muted-foreground">
+                    {row.amount ?? "—"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {view.notes && <p className="whitespace-pre-wrap text-sm text-body">{view.notes}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+type Named = { name: string | null } | null;
+
+async function loadLinked(type: MenuItemType, id: string): Promise<LinkedView | null> {
+  if (!id) return null;
+  const supabase = createClient();
+
+  if (type === "coffee") {
+    const { data } = await supabase
+      .from("coffees")
+      .select("id, name, flavor_notes, roasters(name), countries(name)")
+      .eq("id", id)
+      .maybeSingle();
+    if (!data) return null;
+    const c = data as unknown as {
+      id: string;
+      name: string | null;
+      flavor_notes: string | null;
+      roasters: Named;
+      countries: Named;
+    };
+    return {
+      kind: "coffee",
+      name: c.name || "Untitled coffee",
+      href: `/coffees/${c.id}`,
+      lines: [c.roasters?.name, c.countries?.name].filter((v): v is string => !!v),
+      notes: c.flavor_notes,
+    };
+  }
+
+  if (type === "specialty") {
+    const [{ data }, { data: ings }] = await Promise.all([
+      supabase.from("recipes").select("id, name, notes").eq("id", id).maybeSingle(),
+      supabase
+        .from("recipe_ingredients")
+        .select("name, quantity, position, units(name)")
+        .eq("recipe_id", id)
+        .order("position", { ascending: true, nullsFirst: false }),
+    ]);
+    if (!data) return null;
+    const r = data as { id: string; name: string | null; notes: string | null };
+    return {
+      kind: "recipe",
+      name: r.name || "Untitled recipe",
+      href: `/recipes/${r.id}`,
+      lines: [],
+      list: ((ings ?? []) as unknown as { name: string | null; quantity: number | null; units: Named }[]).map(
+        (i) => ({
+          name: i.name || "—",
+          amount: [i.quantity, i.units?.name].filter((v) => v != null && v !== "").join(" ") || null,
+        }),
+      ),
+      notes: r.notes,
+    };
+  }
+
+  const { data } = await supabase
+    .from("inventory_items")
+    .select("id, name, in_stock, notes, inventory_types(name), inventory_brands(name), inventory_origins(name)")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  const v = data as unknown as {
+    id: string;
+    name: string | null;
+    in_stock: boolean;
+    notes: string | null;
+    inventory_types: Named;
+    inventory_brands: Named;
+    inventory_origins: Named;
+  };
+  return {
+    kind: "inventory item",
+    name: v.name || "Untitled item",
+    href: `/inventory/${v.id}`,
+    lines: [
+      [v.inventory_types?.name, v.inventory_brands?.name].filter(Boolean).join(" · "),
+      v.inventory_origins?.name ?? "",
+      v.in_stock ? "In stock" : "Out of stock",
+    ].filter((l) => l !== ""),
+    notes: v.notes,
+  };
 }
