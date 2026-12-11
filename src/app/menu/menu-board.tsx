@@ -143,6 +143,10 @@ export function MenuBoard({
   const keyOf = (g: { name: string | null }) => g.name ?? UNSECTIONED;
   const picked = groups.some((g) => keyOf(g) === show) ? show : SHOW_ALL; // section may have gone
   const visible = picked === SHOW_ALL ? groups : groups.filter((g) => keyOf(g) === picked);
+  const pickedLabel =
+    picked === SHOW_ALL
+      ? "All"
+      : (groups.find((g) => keyOf(g) === picked)?.name ?? "Everything else");
 
   function choose(value: string) {
     setShow(value);
@@ -159,17 +163,23 @@ export function MenuBoard({
 
   return (
     <div ref={listTop} className="flex flex-col gap-6 sm:gap-8">
-      {/* Section picker: All, or one section at a time. Sticky, so it's always at hand on a long
-          menu. A native select, so phones open their own picker; 16px text so iOS doesn't zoom
-          in on tap. Only shown when there's more than one group to choose between. */}
+      {/* Section picker: All, or one section at a time. It reads as the page's heading — the
+          current choice in the display face with a chevron, on a soft tint — rather than a form
+          field, and in a single-section view it IS that section's header. Sticky, so it's
+          always at hand on a long menu.
+
+          Underneath it's still a native select, laid invisibly over the visible label: phones
+          open their own picker, and its 16px text keeps iOS from zooming in on tap. Focus and
+          hover are drawn on the label (peer-*), since the select itself can't be seen. Only
+          shown when there's more than one group to choose between. */}
       {groups.length > 1 && (
         <div className="sticky top-0 z-10 -mx-4 -mt-2 bg-background/95 px-4 py-2 backdrop-blur-[10px] sm:-mx-6 sm:px-6">
-          <div className="relative w-full sm:w-72">
+          <div className="relative inline-flex max-w-full">
             <select
               aria-label="Menu section"
               value={picked}
               onChange={(e) => choose(e.target.value)}
-              className="h-11 w-full appearance-none rounded-xl border border-border bg-card pr-10 pl-4 text-base font-medium text-heading focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="peer absolute inset-0 z-10 h-full w-full cursor-pointer appearance-none text-base opacity-0"
             >
               <option value={SHOW_ALL}>All</option>
               {groups.map((g) => (
@@ -178,18 +188,23 @@ export function MenuBoard({
                 </option>
               ))}
             </select>
-            <ChevronDown
+            <span
               aria-hidden
-              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
-            />
+              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-surface-selected px-3 py-1.5 font-display text-xl font-semibold tracking-snug text-heading transition-colors peer-hover:bg-[var(--lavender-100)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
+            >
+              <span className="truncate">{pickedLabel}</span>
+              <ChevronDown className="size-5 shrink-0 text-muted-foreground" />
+            </span>
           </div>
         </div>
       )}
 
       {visible.map((group, gi) => (
         <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-2 sm:gap-3">
-          {group.name && (
-            <h2 className="font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
+          {/* Section names are headings in the All view. Viewing one section, the pinned picker
+              already names it, so the heading would only repeat it. */}
+          {picked === SHOW_ALL && group.name && (
+            <h2 className="font-display text-lg font-semibold tracking-snug text-heading sm:text-xl">
               {group.name}
             </h2>
           )}
