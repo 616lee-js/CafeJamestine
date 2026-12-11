@@ -7,15 +7,15 @@ import { cn } from "@/lib/utils";
 // The session's phase ramp, drawn from the owner's espresso cups — coloured on the
 // lifecycle of coffee (green growth → red cherries → yellow dried → brown roast).
 // This ramp belongs to the stepper and its phase badges. Nothing else uses it.
-export type PhaseKey = "plan" | "brew" | "postbrew" | "make" | "tasting";
+export type PhaseKey = "plan" | "brew" | "make" | "feedback";
 
 const RAMP: Record<PhaseKey, { label: string; color: string; soft: string }> = {
   plan: { label: "Plan", color: "var(--phase-plan)", soft: "var(--phase-plan-soft)" },
   brew: { label: "Brew", color: "var(--phase-brew)", soft: "var(--phase-brew-soft)" },
   // Specialty drinks make rather than brew, so Make sits at the same ramp stage as Brew.
   make: { label: "Make", color: "var(--phase-brew)", soft: "var(--phase-brew-soft)" },
-  postbrew: { label: "Post-brew", color: "var(--phase-post)", soft: "var(--phase-post-soft)" },
-  tasting: { label: "Tasting", color: "var(--phase-taste)", soft: "var(--phase-taste-soft)" },
+  // Feedback absorbed the old Post-brew phase and took over Tasting's place at the end of the ramp.
+  feedback: { label: "Feedback", color: "var(--phase-taste)", soft: "var(--phase-taste-soft)" },
 };
 
 export type PhaseStep = {

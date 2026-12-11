@@ -36,6 +36,12 @@ export default async function BrewPage({
   if (!data) notFound();
   const session = data as unknown as Joined;
 
+  // A completed session is a record to look back on, not something to brew again — send it to
+  // its recap rather than locking the screen into the step list.
+  if (session.status === "complete") {
+    redirect(`/sessions/${id}`);
+  }
+
   // Specialty drinks are made inside the workflow (the Make phase), not on the mount.
   if (session.recipe_type === "specialty_drink") {
     redirect(`/sessions/${id}?phase=make`);
@@ -192,7 +198,7 @@ export default async function BrewPage({
 
       <footer className="shrink-0 border-t border-border bg-background px-8 py-3">
         <div className="mx-auto w-full max-w-[var(--brew-measure)]">
-          <CompleteButton sessionId={id} recipeType={session.recipe_type} />
+          <CompleteButton sessionId={id} />
         </div>
       </footer>
     </div>
