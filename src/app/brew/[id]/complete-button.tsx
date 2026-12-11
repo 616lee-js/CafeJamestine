@@ -10,11 +10,11 @@ export function CompleteButton({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   return (
     <Button
-      size="hero"
+      size="touch"
       className="w-full"
       onClick={() => router.push(`/sessions/${sessionId}?phase=feedback`)}
     >
-      <Check className="size-[22px]" />
+      <Check />
       Done brewing
     </Button>
   );

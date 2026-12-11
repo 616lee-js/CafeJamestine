@@ -16,6 +16,7 @@ import { actionError, thrownMessage } from "@/lib/action-result";
 import { toast } from "sonner";
 import { secondsToMMSS } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -174,7 +175,7 @@ export function OrdersScreen({
       {selected === null ? (
         <EmptyPanel>No café sessions yet. Plan one to start taking orders.</EmptyPanel>
       ) : (
-        <div className="flex flex-col gap-6 min-[60rem]:flex-row min-[60rem]:items-start min-[60rem]:gap-8">
+        <div className="flex flex-col gap-6 min-[60rem]:flex-row min-[60rem]:items-start min-[60rem]:gap-6">
           <div className="w-full shrink-0 min-[60rem]:w-[var(--list-pane)]">
             <ListRail title="Orders">
               {orders.length === 0 ? (
@@ -272,7 +273,7 @@ function SessionLifecycle({
   ];
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+    <Card className="gap-4 px-4">
       <PageHeader
         title="Orders"
         description={
@@ -416,7 +417,7 @@ function SessionLifecycle({
           )}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -723,7 +724,7 @@ function RecipeCarousel({
               type="button"
               size="icon"
               variant="ghost"
-              className="size-11"
+              className="size-9"
               disabled={current === 0}
               onClick={() => go(-1)}
               aria-label="Previous recipe"
@@ -737,7 +738,7 @@ function RecipeCarousel({
               type="button"
               size="icon"
               variant="ghost"
-              className="size-11"
+              className="size-9"
               disabled={current === count - 1}
               onClick={() => go(1)}
               aria-label="Next recipe"

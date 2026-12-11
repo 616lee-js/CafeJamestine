@@ -7,14 +7,9 @@ import { Button } from "@/components/ui/button";
 // Same mark, type and colours as /login, on white.
 export default function WelcomePage() {
   return (
-    <main className="flex min-h-full flex-1 flex-col items-center justify-center gap-12 bg-white px-6 py-16">
-      {/* The horizontal lockup at two sizes, so the name never has to wrap on a phone. */}
-      <div className="sm:hidden">
-        <Lockup size={56} textClassName="text-4xl" />
-      </div>
-      <div className="hidden sm:block">
-        <Lockup size={88} textClassName="text-6xl" />
-      </div>
+    <main className="flex min-h-full flex-1 flex-col items-center justify-center gap-8 bg-white px-6 py-12">
+      {/* One lockup at every width: at 28px the name fits a phone without wrapping. */}
+      <Lockup size={48} textClassName="text-4xl" />
 
       <nav className="flex w-full max-w-[var(--form-measure)] flex-col gap-3 sm:flex-row">
         {/* sm:flex-1 only: flex-1 in the stacked (column) layout would collapse each button's

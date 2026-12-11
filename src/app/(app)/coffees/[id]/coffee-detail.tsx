@@ -137,7 +137,7 @@ export function CoffeeDetail({
   const subline = [names.roaster, names.country].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {/* The rail is the navigation on wide screens; this back link is the mobile way out. */}
       <Link
         href="/coffees"
@@ -175,7 +175,7 @@ export function CoffeeDetail({
           />
 
           {/* Read grid — empty fields render nothing at all, no dashes or N/A. */}
-          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
             <ViewRow label="Roaster" value={names.roaster} />
             <ViewRow label="Country" value={names.country} />
             <ViewRow label="Region" value={names.region} />
@@ -221,7 +221,7 @@ export function CoffeeDetail({
           {(row.salinity || row.humidity) && (
             <details className="rounded-lg border border-border bg-card p-3">
               <summary className="cursor-pointer text-sm font-medium">More details</summary>
-              <div className="grid gap-x-8 pt-2 sm:grid-cols-3">
+              <div className="grid gap-x-6 pt-2 sm:grid-cols-3">
                 <ViewRow label="Salinity" value={row.salinity} />
                 <ViewRow label="Humidity" value={row.humidity} />
               </div>
@@ -381,7 +381,7 @@ export function CoffeeDetail({
                 <summary className="cursor-pointer text-sm font-medium">
                   More details (rare)
                 </summary>
-                <div className="grid gap-5 pt-3 sm:grid-cols-3">
+                <div className="grid gap-4 pt-3 sm:grid-cols-3">
                   <TextField
                     label="Elevation"
                     defaultValue={draft.elevation}

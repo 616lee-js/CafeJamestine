@@ -203,7 +203,7 @@ export function NewSessionWizard() {
             }
           />
 
-          <Button size="hero" onClick={() => start("new")} disabled={busy} className="w-full justify-start">
+          <Button size="touch" onClick={() => start("new")} disabled={busy} className="w-full justify-start">
             Build new (blank)
           </Button>
 
@@ -273,7 +273,7 @@ function ChoiceRow({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-surface-selected disabled:opacity-50"
+      className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-surface-selected disabled:opacity-50"
     >
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium text-heading">{title}</span>

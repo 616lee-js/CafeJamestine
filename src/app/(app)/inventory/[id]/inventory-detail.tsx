@@ -106,7 +106,7 @@ export function InventoryDetail({
   const subline = [names.type, names.brand].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {/* The rail is the navigation on wide screens; this back link is the mobile way out. */}
       <Link
         href="/inventory"
@@ -160,7 +160,7 @@ export function InventoryDetail({
           </div>
 
           {/* Read grid — empty fields render nothing at all. */}
-          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
             <ViewRow label="Type" value={names.type} />
             <ViewRow label="Brand" value={names.brand} />
             <ViewRow label="Origin" value={names.origin} />

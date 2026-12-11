@@ -46,7 +46,7 @@ export default async function AppLayout({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[var(--shell-max)] flex-1 px-[var(--shell-gutter)] pt-8 pb-16">
+      <main className="mx-auto w-full max-w-[var(--shell-max)] flex-1 px-[var(--shell-gutter)] pt-6 pb-12">
         {children}
       </main>
       <Toaster />

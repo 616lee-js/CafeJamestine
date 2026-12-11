@@ -214,7 +214,7 @@ export function BagsSection({ coffeeId }: { coffeeId: string }) {
       {bags.length === 0 ? (
         <p className="text-sm text-muted-foreground">No bags yet.</p>
       ) : (
-        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))]">
+        <ul className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))]">
           {bags.map((bag) => (
             <BagCard
               key={bag.id}
@@ -292,7 +292,7 @@ function BagCard({
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col">
-            <span className="font-medium text-heading">
+            <span className="text-base font-semibold text-heading">
               {bag.roast_date ? `Roasted ${bag.roast_date}` : "No roast date"}
             </span>
             {description && (
@@ -335,7 +335,7 @@ function BagCard({
           {/* Scalars: view / edit */}
           {!editing ? (
             <div className="flex flex-col gap-2">
-              <div className="grid gap-x-8 sm:grid-cols-2">
+              <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 <ViewRow label="Roast date" value={bag.roast_date} />
                 <ViewRow label="Price" value={bag.price != null ? formatMoney(bag.price) : undefined} />
                 <ViewRow label="Total days rested" value={rested ?? undefined} />

@@ -133,7 +133,7 @@ export function EquipmentEditor({
               </>
             }
           />
-          <div className="grid gap-x-8 sm:grid-cols-2">
+          <div className="grid gap-x-6 sm:grid-cols-2">
             <ViewRow label="Category" value={catName(row.category_id)} />
             <ViewRow label="Manufacturer" value={row.manufacturer} />
             <ViewRow label={subCategoryMeta(catName(row.category_id)).label} value={row.sub_category} />

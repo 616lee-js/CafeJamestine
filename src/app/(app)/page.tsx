@@ -44,9 +44,9 @@ export default async function LandingPage() {
     : null;
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-8">
       {/* Act zone — landscape two-column: hero + quiet resume left, reserved slot right */}
-      <div className="grid gap-10 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-2">
         <div className="flex flex-col items-start gap-5 pt-6">
           <Logo size={60} />
           <h1 className="text-4xl leading-[1.05] tracking-tight">Café Jamestine</h1>
@@ -81,7 +81,7 @@ export default async function LandingPage() {
           <Link
             key={a.href}
             href={a.href}
-            className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5 shadow-sm transition-colors hover:bg-surface-selected"
+            className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm transition-colors hover:bg-surface-selected"
           >
             <span className="flex flex-col gap-0.5">
               <span className="font-display text-lg font-semibold tracking-snug text-heading">

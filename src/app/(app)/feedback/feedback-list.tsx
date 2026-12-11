@@ -64,7 +64,7 @@ function Section({
 function Item({ item }: { item: Feedback }) {
   const isComplete = item.status === "complete";
   return (
-    <article className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+    <article className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {/* Semantic vocabulary (warning), NOT the phase ramp — that ramp belongs to the

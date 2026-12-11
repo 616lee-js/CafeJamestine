@@ -66,9 +66,9 @@ export function MenuBoard({
 
   if (placed) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
-        <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
-          <Check className="size-6" />
+      <div className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl border border-border bg-card p-6 text-center shadow-sm">
+        <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
+          <Check className="size-5" />
         </span>
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-xl font-semibold tracking-snug text-heading">
@@ -85,7 +85,7 @@ export function MenuBoard({
 
   if (selected) {
     return (
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:gap-5 sm:p-6">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-xl font-semibold tracking-snug text-heading">
             {selected.public_name}

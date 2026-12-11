@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { EditPanel } from "@/components/edit-panel";
 
 /**
  * One tasting category as it applies to a coffee. The auto* values are computed by the page from
@@ -122,7 +123,7 @@ function OverallView({
   }
 
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-4">
+    <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4">
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-base font-semibold text-heading">Overall enjoyment</span>
         <span className="text-xs text-muted-foreground">
@@ -134,7 +135,7 @@ function OverallView({
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <span className="mr-2 text-sm tabular-nums text-heading">
+        <span className="mr-2 font-display text-xl tabular-nums text-heading">
           {(overall.override ?? overall.average) != null
             ? `${fmt((overall.override ?? overall.average) as number)}/10`
             : "—"}
@@ -207,8 +208,12 @@ function OverallEditor({
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-edit-border bg-edit-surface p-4">
-      <span className="text-base font-semibold text-heading">Overall enjoyment</span>
+    <EditPanel
+      title="Overall enjoyment"
+      onCancel={onDone}
+      onSave={save}
+      saving={busy || pending}
+    >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="fb-overall">Rating (1–10)</Label>
         <Input
@@ -221,15 +226,7 @@ function OverallEditor({
         />
         <p className="text-xs text-muted-foreground">Leave empty to use the session average. 0.5 steps.</p>
       </div>
-      <div className="flex gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone} disabled={busy || pending}>
-          Cancel
-        </Button>
-        <Button type="button" size="sm" onClick={save} disabled={busy || pending}>
-          Save
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }
 
@@ -271,7 +268,7 @@ function CategoryView({
   }
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-base font-semibold text-heading">{row.display}</span>
@@ -388,11 +385,13 @@ function CategoryEditor({
   const notesId = `fb-notes-${row.categoryId}`;
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-edit-border bg-edit-surface p-4">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-base font-semibold text-heading">{row.display}</span>
-        <span className="text-xs text-muted-foreground">{row.guidance}</span>
-      </div>
+    <EditPanel
+      title={row.display}
+      description={row.guidance}
+      onCancel={onDone}
+      onSave={save}
+      saving={busy || pending}
+    >
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={ratingId}>Rating (1–5)</Label>
@@ -422,15 +421,6 @@ function CategoryEditor({
           </p>
         )}
       </div>
-
-      <div className="flex gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onDone} disabled={busy || pending}>
-          Cancel
-        </Button>
-        <Button type="button" size="sm" onClick={save} disabled={busy || pending}>
-          Save
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }

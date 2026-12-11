@@ -33,6 +33,7 @@ import { PageHeader } from "@/components/page-header";
 import { PhaseStepper, type PhaseKey, type PhaseStep } from "@/components/phase-stepper";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { SessionStatusBadge } from "@/components/status-badge";
 import {
   Select,
@@ -185,7 +186,7 @@ export function SessionDetail({
       ) : (
         <div className="flex flex-col gap-5">
           {brewed && (
-            <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
               <ViewRow label="Method" value={methodName(session.brew_method_id)} />
               <ViewRow label="Brewer" value={equipName(session.brewer_device_id)} />
               <ViewRow label="Grinder" value={equipName(session.grinder_id)} />
@@ -209,7 +210,7 @@ export function SessionDetail({
 
       {/* Completion metadata, editable when a completed session is reopened. */}
       {complete && reopened && (
-        <div className="grid gap-5 border-t border-border pt-6 sm:grid-cols-2">
+        <div className="grid gap-4 border-t border-border pt-6 sm:grid-cols-2">
           <DateField
             label="Brewed date"
             defaultValue={session.brewed_at ? session.brewed_at.slice(0, 10) : null}
@@ -262,7 +263,7 @@ export function SessionDetail({
 
   // ---- Feedback: post-brew time + notes, tasting, next-time; then Mark complete ----
   const feedbackSection = (
-    <section className={complete ? "flex flex-col gap-5 border-t border-border pt-6" : "flex flex-col gap-5"}>
+    <section className={complete ? "flex flex-col gap-5 border-t border-border pt-4" : "flex flex-col gap-5"}>
       <h2 className="font-display text-lg font-semibold tracking-snug text-heading">Feedback</h2>
 
       {/* What used to be the Post-brew phase: how the brew went, before how it tasted. */}
@@ -277,7 +278,7 @@ export function SessionDetail({
           </div>
           </EditPanel>
         ) : (
-          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
             <ViewRow label="Total brew time" value={session.post_brew_total_time != null ? secondsToMMSS(session.post_brew_total_time) : undefined} />
             <ViewRow label="Post-brew notes" value={session.post_brew_notes} prose />
           </div>
@@ -320,7 +321,7 @@ export function SessionDetail({
               </div>
             </div>
           ) : (
-            <Button size="hero" onClick={() => setConfirming(true)}>
+            <Button size="touch" onClick={() => setConfirming(true)}>
               <Check />
               Mark complete
             </Button>
@@ -397,10 +398,10 @@ export function SessionDetail({
         /* A completed session is a record to look back on: everything on one page, no phase
            sequence to walk, and no route into the full-screen brew view. "Edit session" still
            opens every field in place. */
-        <>
+        <Card className="gap-6 px-4">
           {planSection}
           {feedbackSection}
-        </>
+        </Card>
       ) : (
         <>
           <PhaseStepper steps={steps} current={phase as PhaseKey} done={done} />

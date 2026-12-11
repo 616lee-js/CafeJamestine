@@ -314,7 +314,7 @@ function SessionFilters({
             />
           </div>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:gap-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
             <div className="flex flex-col gap-1.5">
               <Label>Status</Label>
               <FilterBar
@@ -384,7 +384,7 @@ function Item({ s }: { s: SessionRow }) {
     <li>
       <Link
         href={`/sessions/${s.id}`}
-        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-selected"
+        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:bg-surface-selected"
       >
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-heading">{s.title}</span>

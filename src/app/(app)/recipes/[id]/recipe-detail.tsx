@@ -140,7 +140,7 @@ export function RecipeDetail({
   })();
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       {/* The rail is the navigation on wide screens; this back link is the mobile way out. */}
       <Link
         href="/recipes"
@@ -195,7 +195,7 @@ export function RecipeDetail({
             </>
             }
           />
-          <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
             <ViewRow label="Scope" value={row.is_standard ? "Standard (generalist)" : "Specific"} />
             {brewed && <ViewRow label="Method" value={methodName(row.brew_method_id)} />}
             {brewed && <ViewRow label="Brewer" value={equipName(row.brewer_device_id)} />}
@@ -240,7 +240,7 @@ export function RecipeDetail({
           />
 
           {/* Classification (flag matrix, conditional) */}
-          <section className="flex flex-col gap-4 rounded-lg border border-border p-4">
+          <section className="flex flex-col gap-4 rounded-xl border border-border p-4">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Classification
             </h2>
@@ -262,7 +262,7 @@ export function RecipeDetail({
 
           {/* Brew params — brewed only */}
           {brewed && (
-            <section className="grid gap-5 sm:grid-cols-2">
+            <section className="grid gap-4 sm:grid-cols-2">
               <Field label="Method">
                 <Select defaultValue={draft.brew_method_id ?? NONE} onValueChange={pickMethod}>
                   <SelectTrigger size="touch" className="w-full"><SelectValue placeholder="Select…" /></SelectTrigger>
@@ -307,7 +307,7 @@ export function RecipeDetail({
 
           {/* Generalist associations — brewed standards only */}
           {brewed && draft.is_standard && (
-            <section className="grid gap-5 sm:grid-cols-3">
+            <section className="grid gap-4 sm:grid-cols-3">
               <Field label="For roaster">
                 <ReferenceSelect table="roasters" value={draft.roaster_id} valueName={draftNames.roaster}
                   onChange={(id, name) => { set({ roaster_id: id }); setDraftNames((n) => ({ ...n, roaster: name })); }} />

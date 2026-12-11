@@ -365,7 +365,7 @@ export function MenuBuilder({
         }
       />
 
-    <div className={cn("grid items-start gap-8", split ? "grid-cols-2" : "grid-cols-1")}>
+    <div className={cn("grid items-start gap-6", split ? "grid-cols-2" : "grid-cols-1")}>
     <div className="flex min-w-0 flex-col gap-6">
       {mode === "preview" ? (
         <MenuPreview groups={groups} />
@@ -640,7 +640,7 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
           {sections.map((s, i) => (
             <li
               key={s.id}
-              className="flex items-center justify-between gap-2 rounded-md bg-card px-3 py-1.5"
+              className="flex items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm"
             >
               {renamingId === s.id ? (
                 <RenameRow section={s} onDone={() => setRenamingId(null)} />
@@ -790,7 +790,7 @@ function AddPanel({
   const picked = options.find((o) => o.id === sourceId);
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-edit-border bg-edit-surface p-6">
+    <div className="flex flex-col gap-4 rounded-xl border border-edit-border bg-edit-surface p-4">
       <div className="flex flex-col gap-1.5">
         <Label>
           {itemType === "coffee"
@@ -918,7 +918,7 @@ function GroupDropZone({
       className={cn(
         // @container: the card grid sizes to the SECTION's width, not the screen's, so the
         // half-width split view gets fewer columns automatically.
-        "@container flex flex-col gap-3 rounded-2xl border-2 p-4 transition-colors",
+        "@container flex flex-col gap-3 rounded-lg border-2 p-4 transition-colors",
         highlighted
           ? "border-primary bg-surface-selected"
           : "border-border bg-surface-sunken",
@@ -1021,7 +1021,7 @@ function ReadRow({
       }}
       className={cn(
         // select-none + no touch callout: a press-and-hold is a drag here, not a text selection.
-        "flex h-full cursor-grab items-start justify-between gap-2 rounded-xl border bg-card p-3 select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        "flex h-full cursor-grab items-start justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
         selected ? "border-primary bg-surface-selected" : "border-border hover:border-[var(--slate-300)]",
       )}
     >
@@ -1213,7 +1213,7 @@ function LinkedSource({ item }: { item: MenuItem }) {
   }, [item.item_type, sourceId]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <span className="eyebrow">Linked {view?.kind ?? TYPE_LABEL[item.item_type].toLowerCase()}</span>
       {missing ? (
         <p className="text-sm text-muted-foreground">The linked item can&apos;t be found.</p>
