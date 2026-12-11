@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { actionError, thrownMessage } from "@/lib/action-result";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,7 +28,9 @@ type Size = React.ComponentProps<typeof Button>["size"];
 
 // One button for destructive/async actions: optional naming-confirmation dialog, a pending
 // lock (blocks repeat-taps), and redirect-safe error handling (swallows NEXT_REDIRECT, toasts
-// only real errors). onAction may be a server-action call or a client handler.
+// only real errors). onAction may be a server-action call or a client handler. An action
+// reports an expected failure by RETURNING { error } (see lib/action-result) — the only way its
+// message survives a production build.
 export function ActionButton({
   onAction,
   confirm,
@@ -51,13 +54,17 @@ export function ActionButton({
   async function run() {
     setPending(true);
     try {
-      await onAction();
-      setOpen(false);
+      const err = actionError(await onAction());
       setPending(false);
+      if (err) {
+        toast.error(err); // keep the dialog open, so the reason sits beside the action
+        return;
+      }
+      setOpen(false);
     } catch (e) {
       if (isRedirectError(e)) return; // navigating away — keep disabled until unmount
       setPending(false);
-      toast.error((e as Error)?.message ?? "Action failed");
+      toast.error(thrownMessage(e, "That didn't work. Try again."));
     }
   }
 

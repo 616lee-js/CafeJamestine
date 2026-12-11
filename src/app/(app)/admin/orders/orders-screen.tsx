@@ -12,6 +12,8 @@ import type {
   RecipeStep,
 } from "@/lib/db-types";
 import { createClient } from "@/lib/supabase/client";
+import { actionError, thrownMessage } from "@/lib/action-result";
+import { toast } from "sonner";
 import { secondsToMMSS } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -463,8 +465,11 @@ function PlanPanel({ onDone }: { onDone: () => void }) {
           onClick={async () => {
             setBusy(true);
             try {
-              await createHomeCafeSession(name, when);
+              const err = actionError(await createHomeCafeSession(name, when));
+              if (err) return void toast.error(err);
               onDone();
+            } catch (e) {
+              toast.error(thrownMessage(e, "Could not plan that session."));
             } finally {
               setBusy(false);
             }
@@ -526,8 +531,13 @@ function EditPanel({
           onClick={async () => {
             setBusy(true);
             try {
-              await updateHomeCafeSession(session.id, { name, scheduled_at: when });
+              const err = actionError(
+                await updateHomeCafeSession(session.id, { name, scheduled_at: when }),
+              );
+              if (err) return void toast.error(err);
               onDone();
+            } catch (e) {
+              toast.error(thrownMessage(e, "Could not save that session."));
             } finally {
               setBusy(false);
             }

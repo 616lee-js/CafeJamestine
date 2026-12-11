@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { actionError, thrownMessage } from "@/lib/action-result";
 import { ActionButton } from "@/components/action-button";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
@@ -89,10 +90,14 @@ const NO_SECTION = "__none__";
  */
 async function run(fn: () => Promise<unknown>, failure: string) {
   try {
-    await fn();
+    const err = actionError(await fn());
+    if (err) {
+      toast.error(err);
+      return false;
+    }
     return true;
   } catch (e) {
-    toast.error((e as Error)?.message || failure);
+    toast.error(thrownMessage(e, failure));
     return false;
   }
 }

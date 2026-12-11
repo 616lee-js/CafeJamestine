@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { fail } from "@/lib/action-result";
 
 export async function createInventoryItem() {
   const supabase = await createClient();
@@ -38,9 +39,9 @@ export async function deleteInventoryItem(id: string) {
   if (error) {
     // 23503: a menu item still points at it (menu items are ON DELETE RESTRICT).
     if (error.code === "23503") {
-      throw new Error("This item is on the café menu. Remove it from the menu first.");
+      return fail("This item is on the café menu. Remove it from the menu first.");
     }
-    throw new Error(error.message);
+    return fail(error.message);
   }
 
   if (files && files.length) {

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import type { MenuItemType, OrderStatus } from "@/lib/db-types";
+import { fail } from "@/lib/action-result";
 
 // Every action re-checks admin. RLS would refuse anyway (policies are written against
 // public.is_admin()), but this turns a silent no-op into a clean redirect.
@@ -24,7 +25,7 @@ export async function createMenuSection(name: string) {
   const { error } = await supabase
     .from("menu_sections")
     .insert({ name: name.trim(), position: (last?.position ?? 0) + 1 });
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -36,7 +37,7 @@ export async function renameMenuSection(id: string, name: string) {
     .from("menu_sections")
     .update({ name: name.trim() })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -70,7 +71,7 @@ export async function deleteMenuSection(id: string) {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("menu_sections").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -114,7 +115,7 @@ export async function createMenuItem(
     menu_section_id: menuSectionId,
     position,
   });
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -134,7 +135,7 @@ export async function updateMenuItem(
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("menu_items").update(patch).eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -143,7 +144,16 @@ export async function deleteMenuItem(id: string) {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("menu_items").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    // 23503: orders still point at it (orders.menu_item_id is ON DELETE RESTRICT), so past
+    // orders never lose track of what was ordered.
+    if (error.code === "23503") {
+      return fail(
+        "This item has past orders, so it can't be deleted. To take it off the menu, use Edit → Hidden.",
+      );
+    }
+    return fail(error.message);
+  }
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -163,7 +173,7 @@ export async function setMenuOrder(
   if (rows.length === 0) return;
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_menu_order", { p_items: rows });
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/menu");
   revalidatePath("/menu");
 }
@@ -184,7 +194,7 @@ export async function createHomeCafeSession(name: string | null, scheduledAt: st
     scheduled_at: scheduledAt && scheduledAt !== "" ? new Date(scheduledAt).toISOString() : null,
     status: "planned",
   });
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
 }
 
@@ -210,7 +220,7 @@ export async function updateHomeCafeSession(
         : {}),
     })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
 }
 
@@ -231,9 +241,7 @@ export async function activateHomeCafeSession(id: string) {
     .eq("status", "active")
     .maybeSingle();
   if (incumbent && incumbent.id !== id) {
-    throw new Error(
-      `“${incumbent.name ?? "Untitled session"}” is still taking orders. End it first.`,
-    );
+    return fail(`“${incumbent.name ?? "Untitled session"}” is still taking orders. End it first.`);
   }
 
   const { data: row } = await supabase
@@ -251,7 +259,7 @@ export async function activateHomeCafeSession(id: string) {
       ...(row?.started_at ? {} : { started_at: new Date().toISOString() }),
     })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
   revalidatePath("/menu");
 }
@@ -264,7 +272,7 @@ export async function endHomeCafeSession(id: string) {
     .from("home_cafe_sessions")
     .update({ status: "ended", ended_at: new Date().toISOString() })
     .eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
   revalidatePath("/menu");
 }
@@ -283,13 +291,13 @@ export async function deleteHomeCafeSession(id: string) {
     .select("id", { count: "exact", head: true })
     .eq("home_cafe_session_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error(
+    return fail(
       `This session has ${count} order${count === 1 ? "" : "s"}. End it instead — its history is kept.`,
     );
   }
 
   const { error } = await supabase.from("home_cafe_sessions").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
   revalidatePath("/menu");
 }
@@ -300,7 +308,7 @@ export async function setOrderStatus(id: string, status: OrderStatus) {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("orders").update({ status }).eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
 }
 
@@ -308,6 +316,6 @@ export async function deleteOrder(id: string) {
   await requireAdmin();
   const supabase = await createClient();
   const { error } = await supabase.from("orders").delete().eq("id", id);
-  if (error) throw new Error(error.message);
+  if (error) return fail(error.message);
   revalidatePath("/admin/orders");
 }
