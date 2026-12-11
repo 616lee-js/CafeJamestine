@@ -33,11 +33,14 @@ export default async function PublicMenuPage() {
   const orderingOpen = !unreachable && openRes.data === true;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 pt-12 pb-20">
-      <header className="flex flex-col items-center gap-3 text-center">
-        <Logo size={56} />
-        <h1 className="text-4xl leading-[1.05] tracking-tight">Café Jamestine</h1>
-        <p className="text-base text-muted-foreground">
+    // Phone-first: most visitors arrive by scanning a code at the table, so the small-screen
+    // layout is compact (tight header, slim gutters) and the roomier one starts at sm.
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-6 pb-12 sm:gap-8 sm:px-6 sm:pt-12 sm:pb-20">
+      <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
+        <Logo size={36} className="sm:hidden" />
+        <Logo size={56} className="hidden sm:block" />
+        <h1 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h1>
+        <p className="text-sm text-muted-foreground sm:text-base">
           {unreachable
             ? "We're having trouble loading the menu."
             : orderingOpen

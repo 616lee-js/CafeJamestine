@@ -55,7 +55,7 @@ export function MenuBoard({
 
   if (placed) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
+      <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center shadow-sm sm:p-8">
         <span className="flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
           <Check className="size-6" />
         </span>
@@ -74,7 +74,7 @@ export function MenuBoard({
 
   if (selected) {
     return (
-      <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:gap-5 sm:p-6">
         <div className="flex flex-col gap-1">
           <h2 className="font-display text-xl font-semibold tracking-snug text-heading">
             {selected.public_name}
@@ -131,28 +131,29 @@ export function MenuBoard({
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6 sm:gap-8">
       {groups.map((group, gi) => (
-        <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-3">
+        <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-2 sm:gap-3">
           {group.name && (
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <h2 className="font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
               {group.name}
             </h2>
           )}
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-2 sm:gap-3">
             {group.items.map((item) => (
               <li key={item.id}>
                 {orderingOpen ? (
                   <button
                     type="button"
                     onClick={() => setSelected(item)}
-                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5 text-left shadow-sm transition-colors hover:bg-surface-selected"
+                    // min-h-14 (56px): a reliable tap target even for a one-line item.
+                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-left shadow-sm transition-colors hover:bg-surface-selected sm:gap-4 sm:px-6 sm:py-5"
                   >
                     <ItemText item={item} />
-                    <ChevronRight className="size-5 shrink-0 text-muted-foreground" />
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground sm:size-5" />
                   </button>
                 ) : (
-                  <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-border bg-card px-6 py-5">
+                  <div className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:gap-4 sm:px-6 sm:py-5">
                     <ItemText item={item} />
                   </div>
                 )}
@@ -167,12 +168,12 @@ export function MenuBoard({
 
 function ItemText({ item }: { item: PublicMenuItem }) {
   return (
-    <span className="flex min-w-0 flex-col gap-1">
-      <span className="font-display text-lg font-semibold tracking-snug text-heading">
+    <span className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
+      <span className="font-display text-base font-semibold tracking-snug text-heading sm:text-lg">
         {item.public_name}
       </span>
       {item.public_description && (
-        <span className="text-sm text-muted-foreground">{item.public_description}</span>
+        <span className="text-sm leading-snug text-muted-foreground">{item.public_description}</span>
       )}
     </span>
   );
