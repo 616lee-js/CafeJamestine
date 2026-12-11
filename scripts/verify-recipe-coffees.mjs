@@ -74,7 +74,7 @@ try {
   // ---- the exact read the orders screen does --------------------------------------------
   const orderRead = await A.client
     .from("recipe_coffees")
-    .select("coffee_id, recipes(id, name, recipe_type, is_favorite, created_at, brew_methods(name), brewer_device_id, grinder_id, grind_setting, dose_grams, water_grams, water_temp_celsius, is_iced, ice_grams)")
+    .select("coffee_id, recipes(id, name, recipe_type, is_favorite, created_at, brew_methods(name), brewer_device_id, grind_setting, dose_grams, water_grams, water_temp_celsius)")
     .in("coffee_id", [c1.data.id]);
   const forC1 = (orderRead.data ?? []).map((r) => r.recipes?.name).sort();
   ok(!orderRead.error && forC1.length === 2, "orders read: coffee 1 resolves both linked recipes",

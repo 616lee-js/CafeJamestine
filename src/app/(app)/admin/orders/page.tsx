@@ -12,7 +12,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const RECIPE_COLS =
-  "id, name, recipe_type, is_favorite, created_at, brew_methods(name), brewer_device_id, grinder_id, grind_setting, dose_grams, water_grams, water_temp_celsius, is_iced, ice_grams";
+  "id, name, recipe_type, is_favorite, created_at, brew_methods(name), brewer_device_id, grind_setting, dose_grams, water_grams, water_temp_celsius";
 
 type RecipeRow = {
   id: string;
@@ -22,13 +22,10 @@ type RecipeRow = {
   created_at: string;
   brew_methods: { name: string | null } | null;
   brewer_device_id: string | null;
-  grinder_id: string | null;
   grind_setting: string | null;
   dose_grams: number | null;
   water_grams: number | null;
   water_temp_celsius: number | null;
-  is_iced: boolean;
-  ice_grams: number | null;
 };
 
 type LinkRow = { coffee_id: string; recipes: RecipeRow | null };
@@ -49,34 +46,17 @@ function grams(n: number): string {
 
 /**
  * A brewed recipe's parameters as label/value rows — the same shape a specialty drink's
- * ingredient list uses, so both read the same way at the bar. Rows with nothing recorded are
- * left out rather than shown as dashes.
+ * ingredient list uses. Exactly: brewer, grind, dose, water, temperature. Rows with nothing
+ * recorded are left out rather than shown as dashes.
  */
 function brewParams(r: RecipeRow, equipmentName: Map<string, string | null>): BrewParam[] {
   const rows: BrewParam[] = [];
   const brewer = r.brewer_device_id ? equipmentName.get(r.brewer_device_id) : null;
   if (brewer) rows.push({ label: "Brewer", value: brewer });
-
-  // A grind setting means nothing without the grinder it was dialled on, so they share a row.
-  const grinder = r.grinder_id ? equipmentName.get(r.grinder_id) : null;
-  const grind = [r.grind_setting?.trim() || null, grinder ? `on ${grinder}` : null]
-    .filter(Boolean)
-    .join(" ");
+  const grind = r.grind_setting?.trim();
   if (grind) rows.push({ label: "Grind", value: grind });
-
   if (r.dose_grams != null) rows.push({ label: "Dose", value: grams(r.dose_grams) });
-
-  // Iced pour-overs split the water between kettle and cup; the ice is part of the water budget.
-  if (r.water_grams != null || (r.is_iced && r.ice_grams != null)) {
-    const water = [
-      r.water_grams != null ? grams(r.water_grams) : null,
-      r.is_iced && r.ice_grams != null ? `+ ${grams(r.ice_grams)} ice` : null,
-    ]
-      .filter(Boolean)
-      .join(" ");
-    rows.push({ label: "Water", value: water });
-  }
-
+  if (r.water_grams != null) rows.push({ label: "Water", value: grams(r.water_grams) });
   if (r.water_temp_celsius != null) {
     rows.push({ label: "Temperature", value: `${r.water_temp_celsius} °C` });
   }
@@ -186,16 +166,12 @@ export default async function AdminOrdersPage({
   const allRecipes = resolved.flatMap((r) => r.recipes);
   const liveRecipeIds = [...new Set(allRecipes.map((r) => r.id))];
   const equipmentIds = [
-    ...new Set(
-      allRecipes
-        .flatMap((r) => [r.brewer_device_id, r.grinder_id])
-        .filter((v): v is string => !!v),
-    ),
+    ...new Set(allRecipes.map((r) => r.brewer_device_id).filter((v): v is string => !!v)),
   ];
 
-  // Steps, ingredients and equipment names for whichever recipes resolved. Equipment is read
-  // separately rather than embedded: recipes has TWO foreign keys to equipment (brewer and
-  // grinder), which makes an embed ambiguous to PostgREST.
+  // Steps, ingredients and brewer names for whichever recipes resolved. The brewer is read
+  // separately rather than embedded: recipes has two foreign keys to equipment, which makes an
+  // embed ambiguous to PostgREST.
   const [{ data: stepRows }, { data: ingredientRows }, { data: equipmentRows }] =
     await Promise.all([
       liveRecipeIds.length
