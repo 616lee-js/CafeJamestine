@@ -8,6 +8,7 @@ import {
   Eye,
   GlassWater,
   GripVertical,
+  Leaf,
   Pencil,
   Plus,
   Trash2,
@@ -61,6 +62,19 @@ import {
 } from "../actions";
 
 export type SourceOption = { id: string; label: string; meta: string | null };
+
+const TYPE_LABEL: Record<MenuItemType, string> = {
+  coffee: "Coffee",
+  specialty: "Specialty",
+  inventory: "Inventory",
+};
+
+/** The id of whatever this menu item points at, whichever of the three types it is. */
+function sourceIdOf(item: MenuItem): string {
+  if (item.item_type === "coffee") return item.coffee_id ?? "";
+  if (item.item_type === "specialty") return item.recipe_id ?? "";
+  return item.inventory_item_id ?? "";
+}
 
 /** The value a Select uses for "no section"; Radix cannot hold an empty-string value. */
 const NO_SECTION = "__none__";
@@ -123,14 +137,18 @@ export function MenuBuilder({
   sections,
   coffees,
   specialties,
+  inventory,
   sourceLabels,
 }: {
   items: MenuItem[];
   sections: MenuSection[];
   coffees: SourceOption[];
   specialties: SourceOption[];
+  inventory: SourceOption[];
   sourceLabels: Record<string, string>;
 }) {
+  const optionsFor = (t: MenuItemType) =>
+    t === "coffee" ? coffees : t === "specialty" ? specialties : inventory;
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [adding, setAdding] = useState<MenuItemType | null>(null);
   const [sourceId, setSourceId] = useState<string>("");
@@ -163,10 +181,10 @@ export function MenuBuilder({
   const onMenu = new Set(
     items
       .filter((i) => i.item_type === adding)
-      .map((i) => (i.item_type === "coffee" ? i.coffee_id : i.recipe_id))
-      .filter((v): v is string => !!v),
+      .map(sourceIdOf)
+      .filter((v) => v !== ""),
   );
-  const allOptions = adding === "coffee" ? coffees : specialties;
+  const allOptions = adding ? optionsFor(adding) : [];
   const options = allOptions.filter((o) => !onMenu.has(o.id));
   const groups = groupItems(ordered, sections);
   const containerIds = [...sections.map((sec) => sec.id), UNSECTIONED];
@@ -295,6 +313,17 @@ export function MenuBuilder({
               <GlassWater />
               Add specialty
             </Button>
+            <Button
+              size="sm"
+              variant={adding === "inventory" ? "default" : "outline"}
+              onClick={() => {
+                setAdding(adding === "inventory" ? null : "inventory");
+                setSourceId("");
+              }}
+            >
+              <Leaf />
+              Add from inventory
+            </Button>
           </div>
 
           {adding && (
@@ -351,7 +380,7 @@ export function MenuBuilder({
                                 <EditPanel
                                   item={item}
                                   sections={sections}
-                                  options={item.item_type === "coffee" ? coffees : specialties}
+                                  options={optionsFor(item.item_type)}
                                   onDone={() => setEditingId(null)}
                                 />
                               }
@@ -663,16 +692,26 @@ function AddPanel({
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-edit-border bg-edit-surface p-6">
       <div className="flex flex-col gap-1.5">
-        <Label>{itemType === "coffee" ? "Coffee (active only)" : "Specialty drink recipe"}</Label>
+        <Label>
+          {itemType === "coffee"
+            ? "Coffee (active only)"
+            : itemType === "specialty"
+              ? "Specialty drink recipe"
+              : "Inventory item (in stock only)"}
+        </Label>
         {options.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {allAdded
               ? itemType === "coffee"
                 ? "Every active coffee is already on the menu."
-                : "Every specialty-drink recipe is already on the menu."
+                : itemType === "specialty"
+                  ? "Every specialty-drink recipe is already on the menu."
+                  : "Every in-stock inventory item is already on the menu."
               : itemType === "coffee"
                 ? "No coffees have an active bag. Set a bag to active first."
-                : "No specialty-drink recipes yet."}
+                : itemType === "specialty"
+                  ? "No specialty-drink recipes yet."
+                  : "Nothing in Inventory is marked in stock."}
           </p>
         ) : (
           <Select
@@ -879,9 +918,7 @@ function ReadRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-heading">{item.public_name}</span>
-          <Badge variant="secondary">
-            {item.item_type === "coffee" ? "Coffee" : "Specialty"}
-          </Badge>
+          <Badge variant="secondary">{TYPE_LABEL[item.item_type]}</Badge>
           {!item.is_on_menu && <Badge tone="bag-finished">Off menu</Badge>}
         </div>
         {item.public_description && (
@@ -956,9 +993,7 @@ function EditPanel({
   const [description, setDescription] = useState(item.public_description ?? "");
   const [onMenu, setOnMenu] = useState(item.is_on_menu);
   const [section, setSection] = useState(item.menu_section_id ?? NO_SECTION);
-  const [source, setSource] = useState(
-    item.item_type === "coffee" ? (item.coffee_id ?? "") : (item.recipe_id ?? ""),
-  );
+  const [source, setSource] = useState(sourceIdOf(item));
   const [busy, setBusy] = useState(false);
 
   return (
@@ -1001,7 +1036,14 @@ function EditPanel({
 
       {/* Relink is constrained to the same item_type; the DB CHECK enforces it too. */}
       <div className="flex flex-col gap-1.5">
-        <Label>Linked {item.item_type === "coffee" ? "coffee" : "specialty recipe"}</Label>
+        <Label>
+          Linked{" "}
+          {item.item_type === "coffee"
+            ? "coffee"
+            : item.item_type === "specialty"
+              ? "specialty recipe"
+              : "inventory item"}
+        </Label>
         <Select value={source} onValueChange={setSource}>
           <SelectTrigger size="touch" className="w-full">
             <SelectValue placeholder="Select…" />
@@ -1046,9 +1088,9 @@ function EditPanel({
                   public_description: description.trim() === "" ? null : description.trim(),
                   is_on_menu: onMenu,
                   menu_section_id: section === NO_SECTION ? null : section,
-                  ...(item.item_type === "coffee"
-                    ? { coffee_id: source, recipe_id: null }
-                    : { recipe_id: source, coffee_id: null }),
+                  coffee_id: item.item_type === "coffee" ? source : null,
+                  recipe_id: item.item_type === "specialty" ? source : null,
+                  inventory_item_id: item.item_type === "inventory" ? source : null,
                 }),
               "Could not save that item.",
             );

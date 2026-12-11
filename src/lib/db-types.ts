@@ -235,9 +235,31 @@ export interface RecipeIngredient {
   updated_at: string;
 }
 
+// ---- Inventory (non-coffee: teas, matchas, hojichas, ...) -------------------------------------
+
+export type InventoryKind = "tea" | "matcha" | "hojicha" | "other";
+
+export interface InventoryItem {
+  id: string;
+  user_id: string;
+  name: string | null;
+  kind: InventoryKind;
+  brand: string | null;
+  origin: string | null;
+  price: number | null;
+  purchased_on: string | null;
+  best_by: string | null;
+  /** Stock is a single flag by design — no amounts. */
+  in_stock: boolean;
+  image_path: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 // ---- Order management ----------------------------------------------------------------------
 
-export type MenuItemType = "coffee" | "specialty";
+export type MenuItemType = "coffee" | "specialty" | "inventory";
 export type OrderStatus = "active" | "cancelled" | "completed";
 
 export interface Profile {
@@ -288,6 +310,8 @@ export interface MenuItem {
   coffee_id: string | null;
   /** Set iff item_type = "specialty". */
   recipe_id: string | null;
+  /** Set iff item_type = "inventory". */
+  inventory_item_id: string | null;
   public_name: string;
   public_description: string | null;
   position: number | null;

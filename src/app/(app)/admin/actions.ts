@@ -77,6 +77,18 @@ export async function deleteMenuSection(id: string) {
 
 // ---- Menu items ------------------------------------------------------------------------------
 
+/**
+ * The three source columns for a menu item, with exactly one set — the one matching its type.
+ * The DB constraint menu_items_source_matches_type enforces the same rule.
+ */
+function sourceColumns(itemType: MenuItemType, sourceId: string) {
+  return {
+    coffee_id: itemType === "coffee" ? sourceId : null,
+    recipe_id: itemType === "specialty" ? sourceId : null,
+    inventory_item_id: itemType === "inventory" ? sourceId : null,
+  };
+}
+
 export async function createMenuItem(
   itemType: MenuItemType,
   sourceId: string,
@@ -97,8 +109,7 @@ export async function createMenuItem(
 
   const { error } = await supabase.from("menu_items").insert({
     item_type: itemType,
-    coffee_id: itemType === "coffee" ? sourceId : null,
-    recipe_id: itemType === "specialty" ? sourceId : null,
+    ...sourceColumns(itemType, sourceId),
     public_name: publicName,
     menu_section_id: menuSectionId,
     position,
@@ -116,6 +127,7 @@ export async function updateMenuItem(
     is_on_menu?: boolean;
     coffee_id?: string | null;
     recipe_id?: string | null;
+    inventory_item_id?: string | null;
     menu_section_id?: string | null;
   },
 ) {

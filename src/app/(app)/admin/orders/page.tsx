@@ -121,7 +121,16 @@ export default async function AdminOrdersPage({
     ),
   ];
 
-  const [{ data: linkRows }, { data: directRows }] = await Promise.all([
+  // Inventory items have no recipe; the order shows the item's own notes instead.
+  const inventoryIds = [
+    ...new Set(
+      orders
+        .map((o) => items.get(o.menu_item_id)?.inventory_item_id)
+        .filter((v): v is string => !!v),
+    ),
+  ];
+
+  const [{ data: linkRows }, { data: directRows }, { data: inventoryRows }] = await Promise.all([
     coffeeIds.length
       ? supabase
           .from("recipe_coffees")
@@ -131,7 +140,13 @@ export default async function AdminOrdersPage({
     directIds.length
       ? supabase.from("recipes").select(RECIPE_COLS).in("id", directIds)
       : Promise.resolve({ data: [] }),
+    inventoryIds.length
+      ? supabase.from("inventory_items").select("id, notes").in("id", inventoryIds)
+      : Promise.resolve({ data: [] }),
   ]);
+  const inventoryNotes = new Map(
+    ((inventoryRows ?? []) as { id: string; notes: string | null }[]).map((i) => [i.id, i.notes]),
+  );
 
   const byCoffee = new Map<string, RecipeRow[]>();
   for (const l of (linkRows ?? []) as unknown as LinkRow[]) {
@@ -156,7 +171,7 @@ export default async function AdminOrdersPage({
     const item = items.get(o.menu_item_id) ?? null;
     let recipes: RecipeRow[] = [];
     if (item?.item_type === "coffee") recipes = byCoffee.get(item.coffee_id ?? "") ?? [];
-    else if (item) {
+    else if (item?.item_type === "specialty") {
       const r = directById.get(item.recipe_id ?? "");
       if (r) recipes = [r];
     }
@@ -233,6 +248,10 @@ export default async function AdminOrdersPage({
     itemName: item?.public_name ?? "— removed item —",
     itemType: item?.item_type ?? null,
     recipes: recipes.map(toView),
+    itemNotes:
+      item?.item_type === "inventory"
+        ? (inventoryNotes.get(item.inventory_item_id ?? "") ?? null)
+        : null,
   }));
 
   return <OrdersScreen sessions={sessions} selected={selected} orders={views} />;

@@ -4,10 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-// Coffees · Sessions · Recipes carry the app; Equipment and Reference are low-frequency and
-// sit in a quiet trailing group so they never compete for the same billing.
+// Coffees · Inventory · Sessions · Recipes carry the app; Equipment and Reference are
+// low-frequency and sit in a quiet trailing group so they never compete for the same billing.
+// Inventory sits beside Coffees: the two may later merge into one inventory section.
 const PRIMARY = [
   { href: "/coffees", label: "Coffees" },
+  { href: "/inventory", label: "Inventory" },
   { href: "/sessions", label: "Sessions" },
   { href: "/recipes", label: "Recipes" },
 ];

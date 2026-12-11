@@ -63,6 +63,8 @@ export type OrderView = {
    * them. Specialty items: the one recipe the menu item points at. Empty when nothing resolves.
    */
   recipes: ResolvedRecipe[];
+  /** Inventory items only: the item's own notes, shown in place of a recipe. */
+  itemNotes: string | null;
 };
 
 const STATUS_LABEL: Record<CafeSessionStatus, string> = {
@@ -566,7 +568,13 @@ function OrderCard({ view }: { view: OrderView }) {
                 hour: "numeric",
                 minute: "2-digit",
               }),
-              itemType === "coffee" ? "Coffee" : itemType === "specialty" ? "Specialty" : null,
+              itemType === "coffee"
+                ? "Coffee"
+                : itemType === "specialty"
+                  ? "Specialty"
+                  : itemType === "inventory"
+                    ? "Inventory"
+                    : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -619,8 +627,20 @@ function OrderCard({ view }: { view: OrderView }) {
         </div>
       )}
 
-      {/* Keyed by order: moving to another order starts that order's recipes at the first. */}
-      <RecipeCarousel key={order.id} recipes={view.recipes} itemType={itemType} />
+      {itemType === "inventory" ? (
+        // No recipe to brew from — the item's own notes are what there is to go on.
+        <section className="flex flex-col gap-2 px-5 py-4">
+          <span className="eyebrow">Item notes</span>
+          {view.itemNotes ? (
+            <p className="whitespace-pre-wrap text-base text-heading">{view.itemNotes}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">This item has no notes in Inventory.</p>
+          )}
+        </section>
+      ) : (
+        /* Keyed by order: moving to another order starts that order's recipes at the first. */
+        <RecipeCarousel key={order.id} recipes={view.recipes} itemType={itemType} />
+      )}
     </article>
   );
 }
