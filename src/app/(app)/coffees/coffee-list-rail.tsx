@@ -90,7 +90,7 @@ export function CoffeeListRail({ coffees }: { coffees: Coffee[] }) {
               aria-pressed={showIncomplete}
               onClick={() => setShowIncomplete((v) => !v)}
             >
-              Incomplete ({incomplete.length})
+              Incomplete
             </Button>
           )}
         </>
