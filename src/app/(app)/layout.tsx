@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Lockup } from "@/components/logo";
-import { PrimaryNav, SecondaryNav } from "@/components/main-nav";
+import { MobileNav, PrimaryNav, SecondaryNav } from "@/components/main-nav";
 import { signOut } from "./actions";
 
 export default async function AppLayout({
@@ -26,22 +26,27 @@ export default async function AppLayout({
       {/* Global bar. Translucent + blurred so it stays visually distinct from any opaque
           in-section sub-bar that sticks beneath it (the session phase stepper). */}
       <header className="sticky top-0 z-20 border-b border-border bg-background/88 backdrop-blur-[10px]">
-        {/* Scrolls horizontally rather than wrapping or hiding: the bar is a fixed 3.75rem and
-            every destination has to stay reachable on a phone. */}
-        <div className="mx-auto flex h-[var(--topbar-height)] w-full max-w-[var(--shell-max)] items-center gap-6 overflow-x-auto px-[var(--shell-gutter)]">
+        {/* The full bar from 64rem up; below that every destination folds behind one menu
+            button (MobileNav) instead of scrolling sideways. */}
+        <div className="mx-auto flex h-[var(--topbar-height)] w-full max-w-[var(--shell-max)] items-center gap-6 px-[var(--shell-gutter)]">
           {/* Brand routes to the launchpad, never to a section. */}
           <Link href="/" className="shrink-0">
             <Lockup size={22} />
           </Link>
-          <PrimaryNav />
-          <div className="ml-auto flex shrink-0 items-center gap-3">
-            <SecondaryNav isAdmin={admin} />
-            <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
-            <form action={signOut}>
-              <Button variant="ghost" size="sm" type="submit">
-                Sign out
-              </Button>
-            </form>
+          <div className="hidden min-w-0 flex-1 items-center gap-6 lg:flex">
+            <PrimaryNav />
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+              <SecondaryNav isAdmin={admin} />
+              <span aria-hidden className="h-5 w-px bg-border" />
+              <form action={signOut}>
+                <Button variant="ghost" size="sm" type="submit">
+                  Sign out
+                </Button>
+              </form>
+            </div>
+          </div>
+          <div className="ml-auto lg:hidden">
+            <MobileNav isAdmin={admin} />
           </div>
         </div>
       </header>
