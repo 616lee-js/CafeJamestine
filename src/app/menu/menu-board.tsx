@@ -174,7 +174,8 @@ export function MenuBoard({
           shown when there's more than one group to choose between. */}
       {groups.length > 1 && (
         <div className="sticky top-0 z-10 -mx-4 -mt-2 bg-background/95 px-4 py-2 backdrop-blur-[10px] sm:-mx-6 sm:px-6">
-          <div className="relative inline-flex max-w-full">
+          {/* Centred under the page title, and wide enough to read as a control, not a word. */}
+          <div className="relative mx-auto flex w-fit max-w-full">
             <select
               aria-label="Menu section"
               value={picked}
@@ -190,10 +191,10 @@ export function MenuBoard({
             </select>
             <span
               aria-hidden
-              className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-surface-selected px-3 py-1.5 font-display text-xl font-semibold tracking-snug text-heading transition-colors peer-hover:bg-[var(--lavender-100)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
+              className="inline-flex min-h-11 min-w-56 max-w-full items-center justify-center gap-2 rounded-lg bg-surface-selected px-5 py-1.5 font-display text-lg font-semibold tracking-snug text-heading transition-colors peer-hover:bg-[var(--lavender-100)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
             >
               <span className="truncate">{pickedLabel}</span>
-              <ChevronDown className="size-5 shrink-0 text-muted-foreground" />
+              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
             </span>
           </div>
         </div>
