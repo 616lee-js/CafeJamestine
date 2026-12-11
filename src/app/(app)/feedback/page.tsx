@@ -1,10 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/admin";
 import type { Feedback } from "@/lib/db-types";
 import { FeedbackList } from "./feedback-list";
 
 export const dynamic = "force-dynamic";
 
+// Admin-only: reading feedback is restricted to the admin (0032), so anyone else is sent home
+// rather than shown an empty list.
 export default async function FeedbackPage() {
+  await requireAdmin();
   const supabase = await createClient();
   const { data } = await supabase
     .from("feedback")

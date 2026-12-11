@@ -82,7 +82,8 @@ const data = (
 ).rows[0];
 ok(data.a_sel && data.a_ins && data.a_upd && data.a_del, "authenticated keeps full CRUD on coffees");
 ok(data.s_sel, "service_role keeps SELECT on orders");
-ok(data.anon_feedback_ins, "anon keeps its one intended write: INSERT on feedback");
+// 0032 removed anon's last write: feedback is filed by signed-in users only.
+ok(!data.anon_feedback_ins, "anon has no write at all — not even INSERT on feedback (0032)");
 ok(!data.anon_coffee_sel, "anon still cannot SELECT coffees");
 
 console.log("\n--- function EXECUTE ---");

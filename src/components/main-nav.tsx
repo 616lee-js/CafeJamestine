@@ -17,7 +17,6 @@ const PRIMARY = [
 const SECONDARY: { href: string; label: string }[] = [
   { href: "/equipment", label: "Equipment" },
   { href: "/reference", label: "Reference" },
-  { href: "/feedback", label: "Feedback" },
 ];
 
 function useIsActive() {
@@ -56,6 +55,8 @@ export function PrimaryNav() {
 const ADMIN = [
   { href: "/admin/menu", label: "Menu" },
   { href: "/admin/orders", label: "Orders" },
+  // Reading feedback is admin-only (0032); everyone signed in can still FILE it from the widget.
+  { href: "/feedback", label: "Feedback" },
 ];
 
 export function SecondaryNav({ isAdmin = false }: { isAdmin?: boolean }) {
