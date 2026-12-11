@@ -5,6 +5,8 @@ import { InventoryDetail } from "./inventory-detail";
 
 export const dynamic = "force-dynamic";
 
+type Named = { name: string } | null;
+
 export default async function InventoryItemPage({
   params,
   searchParams,
@@ -20,9 +22,17 @@ export default async function InventoryItemPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data } = await supabase.from("inventory_items").select("*").eq("id", id).maybeSingle();
+  const { data } = await supabase
+    .from("inventory_items")
+    .select("*, inventory_types(name), inventory_brands(name), inventory_origins(name)")
+    .eq("id", id)
+    .maybeSingle();
   if (!data) notFound();
-  const item = data as InventoryItem;
+  const item = data as unknown as InventoryItem & {
+    inventory_types: Named;
+    inventory_brands: Named;
+    inventory_origins: Named;
+  };
 
   let imageUrl: string | null = null;
   if (item.image_path) {
@@ -35,6 +45,11 @@ export default async function InventoryItemPage({
   return (
     <InventoryDetail
       item={item}
+      names={{
+        type: item.inventory_types?.name ?? null,
+        brand: item.inventory_brands?.name ?? null,
+        origin: item.inventory_origins?.name ?? null,
+      }}
       userId={user.id}
       imageUrl={imageUrl}
       isNew={isNewParam === "1"}

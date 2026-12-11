@@ -14,7 +14,10 @@ export type ReferenceTable =
   | "producers"
   | "processes"
   | "varietals"
-  | "units";
+  | "units"
+  | "inventory_types"
+  | "inventory_brands"
+  | "inventory_origins";
 
 export interface ReferenceRow {
   id: string;
@@ -237,15 +240,14 @@ export interface RecipeIngredient {
 
 // ---- Inventory (non-coffee: teas, matchas, hojichas, ...) -------------------------------------
 
-export type InventoryKind = "tea" | "matcha" | "hojicha" | "other";
-
 export interface InventoryItem {
   id: string;
   user_id: string;
   name: string | null;
-  kind: InventoryKind;
-  brand: string | null;
-  origin: string | null;
+  /** The owner's own expanding lists, like roaster/country on a coffee. */
+  type_id: string | null;
+  brand_id: string | null;
+  origin_id: string | null;
   price: number | null;
   purchased_on: string | null;
   best_by: string | null;

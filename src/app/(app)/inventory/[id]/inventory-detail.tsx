@@ -6,8 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ImagePlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import type { InventoryItem, InventoryKind } from "@/lib/db-types";
-import { INVENTORY_KINDS, INVENTORY_KIND_LABELS } from "@/lib/inventory";
+import type { InventoryItem } from "@/lib/db-types";
 import { formatMoney } from "@/lib/format";
 import {
   DateField,
@@ -18,25 +17,23 @@ import {
   ViewRow,
 } from "@/components/fields";
 import { ImageUpload } from "@/components/image-upload";
+import { ReferenceSelect } from "@/components/reference-select";
 import { ActionButton } from "@/components/action-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { deleteInventoryItem } from "../actions";
+
+type Names = { type: string | null; brand: string | null; origin: string | null };
 
 export function InventoryDetail({
   item,
+  names: initialNames,
   userId,
   imageUrl,
   isNew,
 }: {
   item: InventoryItem;
+  names: Names;
   userId: string;
   imageUrl: string | null;
   isNew: boolean;
@@ -45,11 +42,14 @@ export function InventoryDetail({
   const [mode, setMode] = useState<"view" | "edit">(isNew ? "edit" : "view");
   const [row, setRow] = useState<InventoryItem>(item);
   const [draft, setDraft] = useState<InventoryItem>(item);
+  const [names, setNames] = useState<Names>(initialNames);
+  const [draftNames, setDraftNames] = useState<Names>(initialNames);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<InventoryItem>) => setDraft((d) => ({ ...d, ...patch }));
 
   function startEdit() {
     setDraft(row);
+    setDraftNames(names);
     setMode("edit");
   }
 
@@ -57,9 +57,9 @@ export function InventoryDetail({
     setBusy(true);
     const patch = {
       name: draft.name,
-      kind: draft.kind,
-      brand: draft.brand,
-      origin: draft.origin,
+      type_id: draft.type_id,
+      brand_id: draft.brand_id,
+      origin_id: draft.origin_id,
       price: draft.price,
       purchased_on: draft.purchased_on,
       best_by: draft.best_by,
@@ -71,6 +71,7 @@ export function InventoryDetail({
     setBusy(false);
     if (error) return toast.error(`Save failed: ${error.message}`);
     setRow({ ...row, ...patch });
+    setNames(draftNames);
     setMode("view");
     router.refresh();
   }
@@ -81,6 +82,7 @@ export function InventoryDetail({
       return;
     }
     setDraft(row);
+    setDraftNames(names);
     setMode("view");
   }
 
@@ -99,7 +101,7 @@ export function InventoryDetail({
     router.refresh();
   }
 
-  const subline = [INVENTORY_KIND_LABELS[row.kind], row.brand].filter(Boolean).join(" · ");
+  const subline = [names.type, names.brand].filter(Boolean).join(" · ");
 
   return (
     <div className="flex flex-col gap-8">
@@ -173,9 +175,9 @@ export function InventoryDetail({
 
           {/* Read grid — empty fields render nothing at all. */}
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
-            <ViewRow label="Type" value={INVENTORY_KIND_LABELS[row.kind]} />
-            <ViewRow label="Brand" value={row.brand} />
-            <ViewRow label="Origin" value={row.origin} />
+            <ViewRow label="Type" value={names.type} />
+            <ViewRow label="Brand" value={names.brand} />
+            <ViewRow label="Origin" value={names.origin} />
             <ViewRow label="Price" value={row.price != null ? formatMoney(row.price) : undefined} />
             <ViewRow label="Purchased" value={row.purchased_on} />
             <ViewRow label="Best by" value={row.best_by} />
@@ -210,22 +212,19 @@ export function InventoryDetail({
                 onCommit={(v) => set({ name: v })}
               />
             </div>
+            {/* Type, brand and origin are your own lists: pick one, or type a new name to add
+                it — the same as roaster and country on a coffee. */}
             <Field label="Type">
-              <Select
-                value={draft.kind}
-                onValueChange={(v) => set({ kind: v as InventoryKind })}
-              >
-                <SelectTrigger size="touch" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {INVENTORY_KINDS.map((k) => (
-                    <SelectItem key={k} value={k}>
-                      {INVENTORY_KIND_LABELS[k]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ReferenceSelect
+                table="inventory_types"
+                value={draft.type_id}
+                valueName={draftNames.type}
+                placeholder="e.g. Matcha"
+                onChange={(id, name) => {
+                  set({ type_id: id });
+                  setDraftNames((n) => ({ ...n, type: name }));
+                }}
+              />
             </Field>
             <Field label="Stock">
               <Button
@@ -238,13 +237,29 @@ export function InventoryDetail({
                 {draft.in_stock ? "In stock" : "Out of stock"}
               </Button>
             </Field>
-            <TextField label="Brand" defaultValue={draft.brand} onCommit={(v) => set({ brand: v })} />
-            <TextField
-              label="Origin"
-              defaultValue={draft.origin}
-              placeholder="e.g. Uji, Kyoto"
-              onCommit={(v) => set({ origin: v })}
-            />
+            <Field label="Brand">
+              <ReferenceSelect
+                table="inventory_brands"
+                value={draft.brand_id}
+                valueName={draftNames.brand}
+                onChange={(id, name) => {
+                  set({ brand_id: id });
+                  setDraftNames((n) => ({ ...n, brand: name }));
+                }}
+              />
+            </Field>
+            <Field label="Origin">
+              <ReferenceSelect
+                table="inventory_origins"
+                value={draft.origin_id}
+                valueName={draftNames.origin}
+                placeholder="e.g. Uji, Kyoto"
+                onChange={(id, name) => {
+                  set({ origin_id: id });
+                  setDraftNames((n) => ({ ...n, origin: name }));
+                }}
+              />
+            </Field>
             <MoneyField label="Price" defaultValue={draft.price} onCommit={(v) => set({ price: v })} />
             <div />
             <DateField

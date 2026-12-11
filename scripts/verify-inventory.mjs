@@ -1,5 +1,5 @@
-// Verifies Inventory (migration 0029): the table, its access rules, and its place on the café
-// menu. Real auth users against the live API, plus structural checks in a ROLLED-BACK
+// Verifies Inventory (migrations 0029 + 0030): the table, its type/brand/origin lists, its
+// access rules, and its place on the café menu. Real auth users against the live API, plus structural checks in a ROLLED-BACK
 // transaction. Test menu items are created hidden (is_on_menu = false) so nothing appears on
 // the live public menu, and are removed in cleanup.
 // Run: node --env-file=.env.local scripts/verify-inventory.mjs
@@ -35,12 +35,20 @@ const mkUser = async (tag, isAdmin = false) => {
 const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
 await db.connect();
 try {
-  const held = [];
-  for (const p of ["select", "insert", "update", "delete", "truncate", "references", "trigger"]) {
-    const r = await db.query(`select has_table_privilege('anon','public.inventory_items',$1) v`, [p]);
-    if (r.rows[0].v) held.push(p);
+  for (const t of ["inventory_items", "inventory_types", "inventory_brands", "inventory_origins"]) {
+    const held = [];
+    for (const p of ["select", "insert", "update", "delete", "truncate", "references", "trigger"]) {
+      const r = await db.query(`select has_table_privilege('anon',$1,$2) v`, [`public.${t}`, p]);
+      if (r.rows[0].v) held.push(p);
+    }
+    ok(held.length === 0, `anon holds no privilege on ${t}`, held.join(","));
   }
-  ok(held.length === 0, "anon holds no privilege on inventory_items", held.join(","));
+  const gone = await db.query(
+    `select count(*)::int n from information_schema.columns
+      where table_schema='public' and table_name='inventory_items' and column_name in ('kind','brand','origin')`);
+  ok(gone.rows[0].n === 0, "the fixed type list and free-text brand/origin are gone");
+  const seeded = await db.query(`select (select count(*) from public.inventory_types)::int n`);
+  ok(seeded.rows[0].n === 0, "no types are predetermined (the list starts empty)");
 
   await db.query("begin");
   const owner = (await db.query(`select user_id from public.menu_items limit 1`)).rows[0]?.user_id
@@ -66,8 +74,6 @@ try {
   await attempt("inventory menu item that also has a coffee: rejected", ins, [owner, "inventory", coffee, null, inv], false);
   await attempt("coffee menu item pointing at inventory: rejected", ins, [owner, "coffee", null, null, inv], false);
   await attempt("unknown item_type: rejected", ins, [owner, "tea", null, null, inv], false);
-  await attempt("kind outside the list: rejected",
-    `update public.inventory_items set kind = 'coffee' where id = $1`, [inv], false);
   await attempt("negative price: rejected",
     `update public.inventory_items set price = -1 where id = $1`, [inv], false);
   await attempt("deleting an inventory item that is on the menu: refused",
@@ -88,23 +94,44 @@ const createdMenuItems = [];
 try {
   const C = A.client;
   const created = await C.from("inventory_items").insert({}).select().single();
-  ok(!created.error && created.data.kind === "other" && created.data.in_stock === true,
-    "New: blank item defaults to type Other, in stock", created.error?.message ?? "");
+  ok(!created.error && created.data.type_id === null && created.data.in_stock === true,
+    "New: blank item has no type, and is in stock", created.error?.message ?? "");
   const id = created.data.id;
 
+  // The picker's create-or-select: a new name is added to the owner's list.
+  const type = await C.from("inventory_types").insert({ name: `Matcha ${ts}` }).select("id, name").single();
+  const brand = await C.from("inventory_brands").insert({ name: `Ippodo ${ts}` }).select("id, name").single();
+  const origin = await C.from("inventory_origins").insert({ name: `Uji, Kyoto ${ts}` }).select("id, name").single();
+  ok(!type.error && !brand.error && !origin.error, "add a new type, brand and origin to your lists",
+    type.error?.message ?? brand.error?.message ?? origin.error?.message ?? "");
+  const dupe = await C.from("inventory_types").insert({ name: `Matcha ${ts}` });
+  ok(dupe.error?.code === "23505", "the same name twice is one list entry (the picker selects the existing one)", dupe.error?.code ?? "");
+
   const save = await C.from("inventory_items").update({
-    name: `Sayaka ${ts}`, kind: "matcha", brand: "Ippodo", origin: "Uji, Kyoto", price: 32.5,
+    name: `Sayaka ${ts}`, type_id: type.data.id, brand_id: brand.data.id, origin_id: origin.data.id, price: 32.5,
     purchased_on: "2026-12-01", best_by: "2027-03-01", notes: "Whisk 2g in 70ml at 80°C.",
   }).eq("id", id).select().single();
-  ok(!save.error && save.data.kind === "matcha" && Number(save.data.price) === 32.5 && save.data.best_by === "2027-03-01",
+  ok(!save.error && save.data.type_id === type.data.id && Number(save.data.price) === 32.5 && save.data.best_by === "2027-03-01",
     "Edit/Save: every field round-trips", save.error?.message ?? "");
 
-  const rail = await C.from("inventory_items").select("id, name, kind, brand, origin, in_stock").order("created_at", { ascending: false });
-  ok(!rail.error && rail.data.some((r) => r.id === id), "rail read", rail.error?.message ?? "");
+  const detail = await C.from("inventory_items")
+    .select("*, inventory_types(name), inventory_brands(name), inventory_origins(name)").eq("id", id).single();
+  ok(!detail.error && detail.data.inventory_types?.name === `Matcha ${ts}` && detail.data.inventory_brands?.name === `Ippodo ${ts}`
+    && detail.data.inventory_origins?.name === `Uji, Kyoto ${ts}`, "item page read: type, brand and origin names", detail.error?.message ?? "");
+
+  const rail = await C.from("inventory_items")
+    .select("id, name, in_stock, inventory_types(name), inventory_brands(name), inventory_origins(name)")
+    .order("created_at", { ascending: false });
+  ok(!rail.error && rail.data.some((r) => r.id === id && r.inventory_types?.name), "rail read: grouped by type name", rail.error?.message ?? "");
+
+  const inUse = await C.from("inventory_types").delete().eq("id", type.data.id).select();
+  ok(inUse.error?.code === "23503", "a type can't be deleted while an item uses it", inUse.error?.code ?? "deleted!");
 
   const out = await C.from("inventory_items").update({ in_stock: false }).eq("id", id).select("in_stock").single();
   ok(!out.error && out.data.in_stock === false, "stock toggles to out", out.error?.message ?? "");
-  const menuOptions = await C.from("inventory_items").select("id, name, kind, brand, in_stock").order("name");
+  const menuOptions = await C.from("inventory_items")
+    .select("id, name, in_stock, inventory_types(name), inventory_brands(name)").order("name");
+  ok(!menuOptions.error, "menu builder read", menuOptions.error?.message ?? "");
   ok(!menuOptions.data.filter((i) => i.in_stock).some((i) => i.id === id), "an out-of-stock item is not offered to the menu");
   await C.from("inventory_items").update({ in_stock: true }).eq("id", id);
 
@@ -131,6 +158,8 @@ try {
   ok(!bSee.error && bSee.data.length === 0, "another user sees none of A's inventory");
   const bUpd = await B.client.from("inventory_items").update({ name: "pwned" }).eq("id", id).select();
   ok((bUpd.data ?? []).length === 0, "another user cannot edit A's item");
+  const bTypes = await B.client.from("inventory_types").select("id");
+  ok(!bTypes.error && bTypes.data.length === 0, "another user doesn't see A's types (each owner has their own lists)");
   const bMenu = await B.client.from("menu_items").insert({
     item_type: "inventory", inventory_item_id: id, public_name: "x", is_on_menu: false,
   }).select();

@@ -18,6 +18,10 @@ const TABLES: { table: ReferenceTable; label: string }[] = [
   { table: "processes", label: "Processes" },
   { table: "varietals", label: "Varietals" },
   { table: "units", label: "Units" },
+  // Inventory's own lists, kept apart from the coffee ones above.
+  { table: "inventory_types", label: "Inventory types" },
+  { table: "inventory_brands", label: "Inventory brands" },
+  { table: "inventory_origins", label: "Inventory origins" },
 ];
 
 // Regions carry a required country, so they are created from a coffee (where the country

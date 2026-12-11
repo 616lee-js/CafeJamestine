@@ -5,6 +5,7 @@ import type { ReferenceTable } from "@/lib/db-types";
 
 const TABLES: ReferenceTable[] = [
   "roasters", "countries", "regions", "producers", "processes", "varietals", "units",
+  "inventory_types", "inventory_brands", "inventory_origins",
 ];
 
 type Result = { data?: { id: string; name: string }; error?: string };

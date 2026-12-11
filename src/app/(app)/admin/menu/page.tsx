@@ -1,8 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { coffeeStatus } from "@/lib/compute";
-import type { BagStatus, InventoryKind, MenuItem, MenuSection } from "@/lib/db-types";
-import { INVENTORY_KIND_LABELS } from "@/lib/inventory";
+import type { BagStatus, MenuItem, MenuSection } from "@/lib/db-types";
 import { MenuBuilder, type SourceOption } from "./menu-builder";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +16,9 @@ type RecipeRow = { id: string; name: string | null };
 type InventoryRow = {
   id: string;
   name: string | null;
-  kind: string;
-  brand: string | null;
   in_stock: boolean;
+  inventory_types: { name: string } | null;
+  inventory_brands: { name: string } | null;
 };
 
 export default async function AdminMenuPage() {
@@ -47,7 +46,10 @@ export default async function AdminMenuPage() {
         .select("id, name")
         .eq("recipe_type", "specialty_drink")
         .order("name"),
-      supabase.from("inventory_items").select("id, name, kind, brand, in_stock").order("name"),
+      supabase
+        .from("inventory_items")
+        .select("id, name, in_stock, inventory_types(name), inventory_brands(name)")
+        .order("name"),
     ]);
 
   const items = (itemRows ?? []) as MenuItem[];
@@ -69,13 +71,13 @@ export default async function AdminMenuPage() {
   }));
 
   // In-stock items only, the same way coffees are offered only while they have an active bag.
-  const inventoryAll = (inventoryRows ?? []) as InventoryRow[];
+  const inventoryAll = (inventoryRows ?? []) as unknown as InventoryRow[];
   const inventory: SourceOption[] = inventoryAll
     .filter((i) => i.in_stock)
     .map((i) => ({
       id: i.id,
       label: i.name || "Untitled item",
-      meta: [INVENTORY_KIND_LABELS[i.kind as InventoryKind] ?? null, i.brand].filter(Boolean).join(" · ") || null,
+      meta: [i.inventory_types?.name, i.inventory_brands?.name].filter(Boolean).join(" · ") || null,
     }));
 
   // Source labels for items already on the menu, so the builder can show what each links to.
