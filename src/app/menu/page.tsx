@@ -44,7 +44,7 @@ export default async function PublicMenuPage() {
           {unreachable
             ? "We're having trouble loading the menu."
             : orderingOpen
-              ? "Pick something and we'll get it going."
+              ? "Menu"
               : "Not currently taking orders."}
         </p>
       </header>

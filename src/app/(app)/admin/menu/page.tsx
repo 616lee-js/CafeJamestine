@@ -80,25 +80,6 @@ export default async function AdminMenuPage() {
       meta: [i.inventory_types?.name, i.inventory_brands?.name].filter(Boolean).join(" · ") || null,
     }));
 
-  // Source labels for items already on the menu, so the builder can show what each links to.
-  const coffeeNames = new Map(
-    ((coffeeRows ?? []) as unknown as CoffeeRow[]).map((c) => [c.id, c.name || "Untitled coffee"]),
-  );
-  const recipeNames = new Map(
-    ((recipeRows ?? []) as RecipeRow[]).map((r) => [r.id, r.name || "Untitled recipe"]),
-  );
-  const inventoryNames = new Map(inventoryAll.map((i) => [i.id, i.name || "Untitled item"]));
-  const sourceLabels: Record<string, string> = {};
-  for (const it of items) {
-    const label =
-      it.item_type === "coffee"
-        ? coffeeNames.get(it.coffee_id ?? "")
-        : it.item_type === "specialty"
-          ? recipeNames.get(it.recipe_id ?? "")
-          : inventoryNames.get(it.inventory_item_id ?? "");
-    sourceLabels[it.id] = label ?? "— source not found —";
-  }
-
   return (
     <MenuBuilder
       items={items}
@@ -106,7 +87,6 @@ export default async function AdminMenuPage() {
       coffees={coffees}
       specialties={specialties}
       inventory={inventory}
-      sourceLabels={sourceLabels}
     />
   );
 }

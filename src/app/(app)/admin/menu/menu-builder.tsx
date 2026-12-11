@@ -9,7 +9,6 @@ import {
   Eye,
   GlassWater,
   ExternalLink,
-  GripVertical,
   Leaf,
   Pencil,
   Plus,
@@ -26,14 +25,14 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { MenuItem, MenuItemType, MenuSection } from "@/lib/db-types";
@@ -197,22 +196,20 @@ export function MenuBuilder({
   coffees,
   specialties,
   inventory,
-  sourceLabels,
 }: {
   items: MenuItem[];
   sections: MenuSection[];
   coffees: SourceOption[];
   specialties: SourceOption[];
   inventory: SourceOption[];
-  sourceLabels: Record<string, string>;
 }) {
   const optionsFor = (t: MenuItemType) =>
     t === "coffee" ? coffees : t === "specialty" ? specialties : inventory;
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [adding, setAdding] = useState<MenuItemType | null>(null);
   const [sourceId, setSourceId] = useState<string>("");
-  // The item open for editing. On a wide screen it opens in the panel beside the list (with
-  // what it links to); on a narrow one it replaces its row, as before.
+  // The item open for editing. On a wide screen the page splits in half and it opens on the
+  // right; on a narrow one it opens in place, spanning the full width of its section.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useIsWide();
 
@@ -230,6 +227,8 @@ export function MenuBuilder({
     setOrdered(items);
   }
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  // The section a dragged card would land in, so it can be highlighted while you drag.
+  const [overContainer, setOverContainer] = useState<string | null>(null);
 
   const sensors = useSensors(
     // Mouse: a few pixels of movement before a drag starts, so a plain click still opens the
@@ -314,18 +313,17 @@ export function MenuBuilder({
   }
 
   const selected = ordered.find((i) => i.id === selectedId) ?? null;
-  const showPane = wide && mode === "edit";
+  // Half and half, and only while something is open — otherwise the sections get the width.
+  const split = wide && mode === "edit" && selected !== null;
+
+  function containerOfId(id: string): string | null {
+    if (id === UNSECTIONED || sections.some((sec) => sec.id === id)) return id;
+    const it = ordered.find((i) => i.id === id);
+    return it ? containerOf(it, sections) : null;
+  }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col gap-6",
-        showPane
-          ? // The panel gets a real working width; the list takes whatever is left.
-            "grid grid-cols-[minmax(0,1fr)_minmax(18rem,26rem)] items-start gap-8"
-          : "max-w-[var(--detail-measure)]",
-      )}
-    >
+    <div className={cn("grid items-start gap-8", split ? "grid-cols-2" : "grid-cols-1")}>
     <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -363,7 +361,9 @@ export function MenuBuilder({
         <MenuPreview groups={groups} />
       ) : (
         <>
-          <SectionManager sections={sections} items={ordered} />
+          <div className="max-w-[var(--detail-measure)]">
+            <SectionManager sections={sections} items={ordered} />
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -423,48 +423,63 @@ export function MenuBuilder({
           ) : (
             <DndContext
               sensors={sensors}
-              // closestCorners, not closestCenter: with several lists stacked vertically it is
-              // what reliably picks the list the pointer is actually over.
+              // closestCorners, not closestCenter: with several grids stacked vertically it is
+              // what reliably picks the section the pointer is actually over.
               collisionDetection={closestCorners}
-              modifiers={[restrictToVerticalAxis]}
               onDragStart={(e: DragStartEvent) => setDraggingId(String(e.active.id))}
-              onDragCancel={() => setDraggingId(null)}
-              onDragEnd={handleDragEnd}
+              onDragOver={(e: DragOverEvent) =>
+                setOverContainer(e.over ? containerOfId(String(e.over.id)) : null)
+              }
+              onDragCancel={() => {
+                setDraggingId(null);
+                setOverContainer(null);
+              }}
+              onDragEnd={(e) => {
+                setOverContainer(null);
+                handleDragEnd(e);
+              }}
             >
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-5">
                 {groups.map((g) => {
                   const containerId = g.section?.id ?? UNSECTIONED;
                   return (
-                    <section key={containerId} className="flex flex-col gap-2">
-                      <h2 className="eyebrow">{g.section?.name ?? "Everything else"}</h2>
-                      <SortableContext
+                    <SortableContext
+                      key={containerId}
+                      id={containerId}
+                      items={g.items.map((i) => i.id)}
+                      strategy={rectSortingStrategy}
+                    >
+                      <GroupDropZone
                         id={containerId}
-                        items={g.items.map((i) => i.id)}
-                        strategy={verticalListSortingStrategy}
+                        label={g.section?.name ?? "Everything else"}
+                        count={g.items.length}
+                        highlighted={draggingId !== null && overContainer === containerId}
                       >
-                        <GroupDropZone id={containerId} empty={g.items.length === 0}>
-                          {g.items.map((item) => (
-                            <SortableRow
-                              key={item.id}
-                              item={item}
-                              sections={sections}
-                              sourceLabel={sourceLabels[item.id]}
-                              selected={selectedId === item.id}
-                              inline={!wide && selectedId === item.id}
-                              onSelect={() => setSelectedId(item.id)}
-                              editPanel={
+                        {g.items.map((item) => (
+                          <SortableRow
+                            key={item.id}
+                            item={item}
+                            selected={selectedId === item.id}
+                            inline={!wide && selectedId === item.id}
+                            onSelect={() => setSelectedId(item.id)}
+                            editPanel={
+                              <div className="flex flex-col gap-4">
                                 <EditPanel
                                   item={item}
                                   sections={sections}
                                   options={optionsFor(item.item_type)}
                                   onDone={() => setSelectedId(null)}
                                 />
-                              }
-                            />
-                          ))}
-                        </GroupDropZone>
-                      </SortableContext>
-                    </section>
+                                <LinkedSource
+                                  key={`${item.item_type}:${sourceIdOf(item)}`}
+                                  item={item}
+                                />
+                              </div>
+                            }
+                          />
+                        ))}
+                      </GroupDropZone>
+                    </SortableContext>
                   );
                 })}
               </div>
@@ -473,7 +488,7 @@ export function MenuBuilder({
                   as nothing happening on a touch screen. */}
               <DragOverlay>
                 {draggingId ? (
-                  <div className="rounded-lg border border-primary bg-card p-4 shadow-md">
+                  <div className="w-60 rounded-xl border border-primary bg-card p-3 shadow-md">
                     <span className="font-medium text-heading">
                       {ordered.find((i) => i.id === draggingId)?.public_name}
                     </span>
@@ -486,28 +501,18 @@ export function MenuBuilder({
       )}
     </div>
 
-      {/* The right-hand panel: the open item's editor, and what it links to. Sticky, so it
-          stays in view while the list scrolls. */}
-      {showPane && (
+      {/* The right half while an item is open: its editor, and what it links to. Sticky, so
+          it stays in view while the sections scroll. */}
+      {split && selected && (
         <aside className="sticky top-[calc(var(--topbar-height)+1.5rem)] flex min-w-0 flex-col gap-4">
-          {selected ? (
-            <>
-              <EditPanel
-                key={selected.id}
-                item={selected}
-                sections={sections}
-                options={optionsFor(selected.item_type)}
-                onDone={() => setSelectedId(null)}
-              />
-              <LinkedSource key={`${selected.item_type}:${sourceIdOf(selected)}`} item={selected} />
-            </>
-          ) : (
-            <div className="flex min-h-60 items-center justify-center rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-6 text-center">
-              <p className="text-sm text-muted-foreground">
-                Select an item to edit it and see what it links to.
-              </p>
-            </div>
-          )}
+          <EditPanel
+            key={selected.id}
+            item={selected}
+            sections={sections}
+            options={optionsFor(selected.item_type)}
+            onDone={() => setSelectedId(null)}
+          />
+          <LinkedSource key={`${selected.item_type}:${sourceIdOf(selected)}`} item={selected} />
         </aside>
       )}
     </div>
@@ -894,60 +899,73 @@ function AddPanel({
 }
 
 /**
- * A section's drop target. It must be droppable in its own right, not merely a SortableContext,
- * or an EMPTY section could never receive anything — there would be no row inside it to drop
- * onto, which is exactly the case when you have just created one.
+ * A section: a framed box with a clear heading, holding its cards in a grid (2–3 across on a
+ * wide screen, reflowing to fewer as space shrinks). The whole box is a drop target — it must
+ * be droppable in its own right, or an EMPTY section could never receive a card — and it lights
+ * up while a dragged card is over it, so it's obvious which section the card will land in.
  */
 function GroupDropZone({
   id,
-  empty,
+  label,
+  count,
+  highlighted,
   children,
 }: {
   id: string;
-  empty: boolean;
+  label: string;
+  count: number;
+  highlighted: boolean;
   children: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef } = useDroppable({ id });
 
   return (
-    <ul
+    <section
       ref={setNodeRef}
       className={cn(
-        "flex list-none flex-col gap-3 rounded-lg transition-colors",
-        empty && "min-h-20 items-center justify-center border border-dashed border-[var(--slate-300)] bg-surface-sunken",
-        isOver && "bg-surface-selected",
+        // @container: the card grid sizes to the SECTION's width, not the screen's, so the
+        // half-width split view gets fewer columns automatically.
+        "@container flex flex-col gap-3 rounded-2xl border-2 p-4 transition-colors",
+        highlighted
+          ? "border-primary bg-surface-selected"
+          : "border-border bg-surface-sunken",
       )}
     >
-      {empty ? (
-        <li className="list-none px-4 py-6 text-sm text-muted-foreground">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">{label}</h2>
+        <span className="text-sm text-muted-foreground">
+          {count} item{count === 1 ? "" : "s"}
+        </span>
+      </div>
+      {count === 0 ? (
+        <p className="rounded-lg border border-dashed border-[var(--slate-300)] px-4 py-6 text-center text-sm text-muted-foreground">
           Drag an item here.
-        </li>
+        </p>
       ) : (
-        children
+        // 1 across on a phone, 2 in a half-width or portrait section, 3 at most on a wide one.
+        <ul className="grid list-none grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
+          {children}
+        </ul>
       )}
-    </ul>
+    </section>
   );
 }
 
 /**
  * One menu item in the builder. The WHOLE card is the drag handle: press anywhere on it and
- * move (mouse), or press and hold (touch). Its own controls — section picker, Edit, delete —
- * stay ordinary controls, and a plain click opens the item.
+ * move (mouse), or press and hold (touch). Its Edit and delete buttons stay ordinary buttons,
+ * and a plain click opens the item.
  */
 function SortableRow({
   item,
-  sections,
-  sourceLabel,
   selected,
   inline,
   onSelect,
   editPanel,
 }: {
   item: MenuItem;
-  sections: MenuSection[];
-  sourceLabel: string;
   selected: boolean;
-  /** Narrow screens: the editor replaces the row instead of opening in the side panel. */
+  /** Narrow screens: the editor opens in place, spanning the section's full width. */
   inline: boolean;
   onSelect: () => void;
   editPanel: React.ReactNode;
@@ -965,17 +983,15 @@ function SortableRow({
   return (
     <li
       ref={setNodeRef}
-      // Translate only — CSS.Transform would also scale the row to the drop target's size.
+      // Translate only — CSS.Transform would also scale the card to the drop target's size.
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("list-none", isDragging && "relative z-10 opacity-50")}
+      className={cn("list-none", inline && "col-span-full", isDragging && "relative z-10 opacity-50")}
     >
       {inline ? (
         editPanel
       ) : (
         <ReadRow
           item={item}
-          sections={sections}
-          sourceLabel={sourceLabel}
           selected={selected}
           onSelect={onSelect}
           dragRef={setActivatorNodeRef}
@@ -988,85 +1004,52 @@ function SortableRow({
 
 function ReadRow({
   item,
-  sections,
-  sourceLabel,
   selected,
   onSelect,
   dragRef,
   dragProps,
 }: {
   item: MenuItem;
-  sections: MenuSection[];
-  sourceLabel: string;
   selected: boolean;
   onSelect: () => void;
   dragRef: (el: HTMLElement | null) => void;
   dragProps: React.HTMLAttributes<HTMLElement>;
 }) {
-  const [busy, setBusy] = useState(false);
-
   return (
     <div
       ref={dragRef}
       {...dragProps}
       aria-label={`${item.public_name}. Drag to reorder or move between sections.`}
       aria-current={selected ? "true" : undefined}
-      // A click on the card itself opens it; clicks on its own controls do only what they say.
+      // A click on the card itself opens it; clicks on its own buttons do only what they say.
       onClick={(e) => {
         if (!startsOnControl(e)) onSelect();
       }}
       className={cn(
         // select-none + no touch callout: a press-and-hold is a drag here, not a text selection.
-        "flex cursor-grab items-start justify-between gap-3 rounded-lg border bg-card p-4 select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-        selected ? "border-primary bg-surface-selected" : "border-border hover:bg-muted/40",
+        "flex h-full cursor-grab items-start justify-between gap-2 rounded-xl border bg-card p-3 select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        selected ? "border-primary bg-surface-selected" : "border-border hover:border-[var(--slate-300)]",
       )}
     >
-      {/* No longer the only place to grab — just a cue that the card moves. */}
-      <GripVertical aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-heading">{item.public_name}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="font-medium leading-snug text-heading">{item.public_name}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary">{TYPE_LABEL[item.item_type]}</Badge>
           {!item.is_on_menu && <Badge tone="bag-finished">Off menu</Badge>}
         </div>
         {item.public_description && (
-          <p className="text-sm text-muted-foreground">{item.public_description}</p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{item.public_description}</p>
         )}
-        <p className="text-xs text-muted-foreground">Links to {sourceLabel}</p>
       </div>
-      <div className="flex shrink-0 cursor-default items-center gap-1">
-        {/* Filing an item is the common operation, so it belongs on the row itself. It used to
-            live only inside the Edit panel, which meant grouping eight items took eight trips
-            through a form — the reason sections looked like they did nothing. */}
-        {sections.length > 0 && (
-          <Select
-            value={item.menu_section_id ?? NO_SECTION}
-            disabled={busy}
-            onValueChange={async (v) => {
-              setBusy(true);
-              await run(
-                () => updateMenuItem(item.id, { menu_section_id: v === NO_SECTION ? null : v }),
-                "Could not move that item.",
-              );
-              setBusy(false);
-            }}
-          >
-            <SelectTrigger size="sm" className="w-40" aria-label="Section">
-              <SelectValue placeholder="Everything else" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_SECTION}>Everything else</SelectItem>
-              {sections.map((sec) => (
-                <SelectItem key={sec.id} value={sec.id}>
-                  {sec.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <Button variant="outline" size="sm" onClick={onSelect}>
+      <div className="flex shrink-0 cursor-default items-center">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onSelect}
+          aria-label={`Edit ${item.public_name}`}
+          title="Edit"
+        >
           <Pencil />
-          Edit
         </Button>
         <ActionButton
           variant="ghost"
