@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { PublicMenuItem } from "@/lib/db-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
+/** Picker values for "All" and the unsectioned bucket — sentinels no real section name would use. */
+const SHOW_ALL = "__all__";
+const UNSECTIONED = "__unsectioned__";
 
 // Visitors are anonymous and fire-and-forget: they place an order, get a confirmation, and can
 // order again. There is no order status, no order list, and no way to read anything back —
@@ -25,6 +29,10 @@ export function MenuBoard({
   const [busy, setBusy] = useState(false);
   const [placed, setPlaced] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Which section the list is showing. Kept here (not in the list view) so it survives a trip
+  // through the order form and back.
+  const [show, setShow] = useState<string>(SHOW_ALL);
+  const listTop = useRef<HTMLDivElement>(null);
 
   async function submit() {
     if (!selected) return;
@@ -130,55 +138,56 @@ export function MenuBoard({
     else groups.push({ name: item.section_name, items: [item] });
   }
 
-  // Named sections get a jump link at the top. (Unsectioned items come last with no heading,
-  // so there is nothing to name a link after.)
-  const jumpable = groups
-    .map((g, i) => ({ name: g.name, anchor: `section-${i}` }))
-    .filter((g): g is { name: string; anchor: string } => !!g.name);
+  // One picker option per group. Unsectioned items (last, no heading) are reachable as
+  // "Everything else", the same name the admin sees for that bucket.
+  const keyOf = (g: { name: string | null }) => g.name ?? UNSECTIONED;
+  const picked = groups.some((g) => keyOf(g) === show) ? show : SHOW_ALL; // section may have gone
+  const visible = picked === SHOW_ALL ? groups : groups.filter((g) => keyOf(g) === picked);
 
-  function jumpTo(e: React.MouseEvent, anchor: string) {
-    const el = document.getElementById(anchor);
-    if (!el) return; // let the plain #anchor link do its thing
-    e.preventDefault();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    history.replaceState(null, "", `#${anchor}`);
+  function choose(value: string) {
+    setShow(value);
+    // If the visitor had scrolled down, bring them back to the top of the list, so the choice
+    // starts at its first item rather than somewhere in the middle of it.
+    const el = listTop.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    if (window.scrollY > top) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+    }
   }
 
   return (
-    <div className="flex flex-col gap-6 sm:gap-8">
-      {/* Section names as jump links. Sticky, so they stay reachable while scrolling a long menu;
-          scrolls sideways rather than wrapping when there are many. Only worth showing when
-          there is more than one section to choose between. */}
-      {jumpable.length > 1 && (
-        <nav
-          aria-label="Menu sections"
-          className="sticky top-0 z-10 -mx-4 -mt-2 bg-background/95 px-4 py-2 backdrop-blur-[10px] sm:-mx-6 sm:px-6"
-        >
-          {/* No visible scrollbar: a chip cut off at the edge already says "there's more". */}
-          <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {jumpable.map((g) => (
-              <li key={g.anchor} className="shrink-0">
-                <a
-                  href={`#${g.anchor}`}
-                  onClick={(e) => jumpTo(e, g.anchor)}
-                  className="flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-medium whitespace-nowrap text-heading transition-colors hover:bg-surface-selected"
-                >
-                  {g.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+    <div ref={listTop} className="flex flex-col gap-6 sm:gap-8">
+      {/* Section picker: All, or one section at a time. Sticky, so it's always at hand on a long
+          menu. A native select, so phones open their own picker; 16px text so iOS doesn't zoom
+          in on tap. Only shown when there's more than one group to choose between. */}
+      {groups.length > 1 && (
+        <div className="sticky top-0 z-10 -mx-4 -mt-2 bg-background/95 px-4 py-2 backdrop-blur-[10px] sm:-mx-6 sm:px-6">
+          <div className="relative w-full sm:w-72">
+            <select
+              aria-label="Menu section"
+              value={picked}
+              onChange={(e) => choose(e.target.value)}
+              className="h-11 w-full appearance-none rounded-full border border-border bg-card pr-10 pl-4 text-base font-medium text-heading focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <option value={SHOW_ALL}>All</option>
+              {groups.map((g) => (
+                <option key={keyOf(g)} value={keyOf(g)}>
+                  {g.name ?? "Everything else"}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+          </div>
+        </div>
       )}
 
-      {groups.map((group, gi) => (
-        <section
-          key={group.name ?? `unsectioned-${gi}`}
-          id={`section-${gi}`}
-          // Lands below the sticky jump bar rather than underneath it.
-          className="flex scroll-mt-16 flex-col gap-2 sm:gap-3"
-        >
+      {visible.map((group, gi) => (
+        <section key={group.name ?? `unsectioned-${gi}`} className="flex flex-col gap-2 sm:gap-3">
           {group.name && (
             <h2 className="font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
               {group.name}
