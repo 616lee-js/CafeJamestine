@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
-import { coffeeRating } from "@/lib/compute";
+import type { Coffee, RecipeType, SeedRow, TastingCategory } from "@/lib/db-types";
+import { coffeeRating, roundHalf } from "@/lib/compute";
+import type { FeedbackRow } from "./coffee-feedback";
 import { CoffeeDetail } from "./coffee-detail";
 
 export const dynamic = "force-dynamic";
@@ -62,15 +63,27 @@ export default async function CoffeePage({
     imageUrl = signed?.signedUrl ?? null;
   }
 
-  // Computed aggregate rating: avg of completed sessions' overalls (manual override wins).
+  // Completed sessions of this coffee, with their tastings. Two summaries come from this one
+  // read: the aggregate rating (avg of overalls; manual override wins) and the per-category
+  // feedback defaults.
   const { data: sessRows } = await supabase
     .from("sessions")
-    .select("id, coffee_bags!inner(coffee_id), tastings(overall_rating)")
+    .select(
+      "id, brewed_at, created_at, coffee_bags!inner(coffee_id), tastings(overall_rating, tasting_entries(category_id, rating, notes))",
+    )
     .eq("status", "complete")
     .eq("coffee_bags.coffee_id", id);
-  const overalls = ((sessRows ?? []) as unknown as Array<{
-    tastings: { overall_rating: number | null }[] | null;
-  }>).map((s) => s.tastings?.[0]?.overall_rating ?? null);
+  const completed = ((sessRows ?? []) as unknown as Array<{
+    brewed_at: string | null;
+    created_at: string;
+    tastings:
+      | {
+          overall_rating: number | null;
+          tasting_entries: { category_id: string; rating: number | null; notes: string | null }[] | null;
+        }[]
+      | null;
+  }>).sort((a, b) => (a.brewed_at ?? a.created_at).localeCompare(b.brewed_at ?? b.created_at));
+  const overalls = completed.map((s) => s.tastings?.[0]?.overall_rating ?? null);
   const ratingCount = overalls.filter((o) => o != null).length;
   const rating = coffeeRating(overalls, coffee.rating_override);
 
@@ -116,10 +129,52 @@ export default async function CoffeePage({
         (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" }),
     );
 
+  // Feedback per category. Default = computed from the sessions above (rating averaged and
+  // rounded to 0.5; notes appended in brew order, oldest first). A coffee_feedback row, if
+  // any, overrides either half.
+  const [{ data: categoryRows }, { data: overrideRows }] = await Promise.all([
+    supabase
+      .from("tasting_categories")
+      .select("id, slug, display, guidance, sort_order")
+      .order("sort_order"),
+    supabase
+      .from("coffee_feedback")
+      .select("category_id, rating_override, notes_override")
+      .eq("coffee_id", id),
+  ]);
+  const overrides = new Map(
+    ((overrideRows ?? []) as {
+      category_id: string;
+      rating_override: number | null;
+      notes_override: string | null;
+    }[]).map((o) => [o.category_id, o]),
+  );
+  const feedback: FeedbackRow[] = ((categoryRows ?? []) as TastingCategory[]).map((c) => {
+    const entries = completed
+      .flatMap((s) => s.tastings?.[0]?.tasting_entries ?? [])
+      .filter((e) => e.category_id === c.id);
+    const ratings = entries.map((e) => e.rating).filter((r): r is number => r != null);
+    const notes = entries.map((e) => e.notes?.trim()).filter((n): n is string => !!n);
+    const o = overrides.get(c.id);
+    return {
+      categoryId: c.id,
+      display: c.display,
+      guidance: c.guidance,
+      autoRating: ratings.length
+        ? roundHalf(ratings.reduce((a, b) => a + b, 0) / ratings.length)
+        : null,
+      ratedCount: ratings.length,
+      autoNotes: notes.join("\n\n"),
+      ratingOverride: o?.rating_override != null ? Number(o.rating_override) : null,
+      notesOverride: o?.notes_override ?? null,
+    };
+  });
+
   return (
     <CoffeeDetail
       sessions={sessions}
       recipes={recipes}
+      feedback={feedback}
       coffee={coffee}
       names={{
         roaster: coffee.roasters?.name ?? null,

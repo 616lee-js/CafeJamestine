@@ -30,6 +30,7 @@ import {
 import { deleteCoffee } from "../actions";
 import { ActionButton } from "@/components/action-button";
 import { BagsSection } from "./bags-section";
+import { CoffeeFeedback, type FeedbackRow } from "./coffee-feedback";
 
 const NONE = "__none__";
 type Names = {
@@ -61,6 +62,7 @@ export function CoffeeDetail({
   ratingCount,
   sessions,
   recipes,
+  feedback,
 }: {
   coffee: Coffee;
   names: Names;
@@ -72,6 +74,7 @@ export function CoffeeDetail({
   ratingCount: number;
   sessions: UsedSession[];
   recipes: LinkedRecipe[];
+  feedback: FeedbackRow[];
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"view" | "edit">(isNew ? "edit" : "view");
@@ -447,6 +450,9 @@ export function CoffeeDetail({
 
       {/* Bags managed independently of the coffee form */}
       <BagsSection coffeeId={row.id} />
+
+      {/* Below Bags, above Recipes: the coffee described per tasting category. */}
+      <CoffeeFeedback coffeeId={row.id} rows={feedback} />
 
       {/* Recipes filed under this coffee — the coffee → recipe direction of the many-to-many
           link. Linking and unlinking happens on the recipe, so this side is navigation only. */}

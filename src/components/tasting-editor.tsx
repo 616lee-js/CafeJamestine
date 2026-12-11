@@ -19,8 +19,8 @@ export function TastingEditor({
   sessionId: string;
   categories: TastingCategory[];
   readOnly?: boolean;
-  /** Next-time adjustments lives on the session row, so the owner passes it in to sit
-   *  beside overall enjoyment in the left panel. */
+  /** Next-time adjustments lives on the session row, so the owner passes it in to sit in
+   *  the left panel. */
   nextTimeField?: React.ReactNode;
 }) {
   const [tastingId, setTastingId] = useState<string | null>(null);
@@ -109,7 +109,7 @@ export function TastingEditor({
 
   return (
     <div className="grid items-start gap-6 min-[60rem]:grid-cols-[20rem_1fr]">
-      {/* Enjoyment and the forward-looking note — one score, set directly. */}
+      {/* The forward-looking note. */}
       <div
         className={
           readOnly
@@ -117,21 +117,6 @@ export function TastingEditor({
             : "flex flex-col gap-5 rounded-2xl border border-edit-border bg-edit-surface p-6"
         }
       >
-        {readOnly ? (
-          <div className="flex flex-col gap-0.5">
-            <span className="eyebrow">Overall enjoyment</span>
-            <span className="text-2xl font-semibold tabular-nums text-heading">
-              {overall != null ? `${overall}/10` : "—"}
-            </span>
-          </div>
-        ) : (
-          <RatingField
-            label="Overall enjoyment (1–10)"
-            defaultValue={overall}
-            hint="Standalone enjoyment, set directly (1–10, 0.5 steps)"
-            onCommit={saveOverall}
-          />
-        )}
         {nextTimeField}
       </div>
 
@@ -173,6 +158,26 @@ export function TastingEditor({
             etc.) — a writing aid, not a required structure.
           </p>
         </details>
+
+        {/* Overall enjoyment closes the categories: one score, set directly, after the
+            per-category read. */}
+        <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4">
+          {readOnly ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-semibold text-heading">Overall enjoyment</span>
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {overall != null ? `${overall}/10` : "—"}
+              </span>
+            </div>
+          ) : (
+            <RatingField
+              label="Overall enjoyment (1–10)"
+              defaultValue={overall}
+              hint="Standalone enjoyment, set directly (1–10, 0.5 steps)"
+              onCommit={saveOverall}
+            />
+          )}
+        </div>
       </div>
     </div>
   );
