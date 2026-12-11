@@ -57,9 +57,6 @@ import { createClient } from "@/lib/supabase/client";
 import { EmptyPanel } from "@/components/empty-panel";
 import { EditPanel } from "@/components/edit-panel";
 import { PageHeader } from "@/components/page-header";
-import { MenuItemCard } from "@/components/menu-item-card";
-// Aliased: `MenuSection` is also the section ROW type from db-types.
-import { MenuSection as MenuSectionBlock } from "@/components/menu-section";
 import {
   createMenuItem,
   createMenuSection,
@@ -135,6 +132,15 @@ function sourceIdOf(item: MenuItem): string {
   if (item.item_type === "specialty") return item.recipe_id ?? "";
   return item.inventory_item_id ?? "";
 }
+
+/**
+ * One visual language for the builder. Every grouping box (the section manager, each section,
+ * the linked-item panel) is a CONTAINER with the same header; everything inside one is a ROW.
+ */
+const CONTAINER = "flex flex-col gap-2 rounded-xl border border-border p-3";
+const CONTAINER_TITLE = "text-sm font-semibold text-heading";
+const CONTAINER_META = "text-xs tabular-nums text-muted-foreground";
+const ROW = "rounded-lg border border-border bg-card px-3 py-2 text-sm";
 
 /** The value a Select uses for "no section"; Radix cannot hold an empty-string value. */
 const NO_SECTION = "__none__";
@@ -548,30 +554,48 @@ function MenuPreview({ groups }: { groups: Group[] }) {
         hidden here, as they are there. Nothing on this page places an order.
       </p>
 
-      {/* Built from the same MenuSection / MenuItemCard as /menu, with the same header, so
-          the preview IS the visitor's view (minus anything that orders). */}
+      {/* Mirrors /menu's markup — same header, same single-column cards, same section
+          headings — so the preview IS the visitor's view (minus anything that orders). */}
       <div className="rounded-xl border border-border bg-surface-sunken p-4">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 sm:gap-8">
           <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
-            <Logo size={40} />
+            <Logo size={36} className="sm:hidden" />
+            <Logo size={56} className="hidden sm:block" />
             <h2 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h2>
-            <p className="text-base text-muted-foreground">Menu</p>
+            <p className="text-base text-muted-foreground sm:text-lg">Menu</p>
           </header>
 
           {live.length === 0 ? (
             <EmptyPanel>Nothing on the menu just yet.</EmptyPanel>
           ) : (
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-6 sm:gap-8">
               {live.map((g) => (
-                <MenuSectionBlock key={g.section?.id ?? "unsectioned"} title={g.section?.name}>
-                  {g.items.map((item) => (
-                    <MenuItemCard
-                      key={item.id}
-                      name={item.public_name}
-                      description={item.public_description}
-                    />
-                  ))}
-                </MenuSectionBlock>
+                <section key={g.section?.id ?? "unsectioned"} className="flex flex-col gap-2 sm:gap-3">
+                  {g.section && (
+                    <h3 className="font-display text-lg font-semibold tracking-snug text-heading sm:text-xl">
+                      {g.section.name}
+                    </h3>
+                  )}
+                  <ul className="flex flex-col gap-2 sm:gap-3">
+                    {g.items.map((item) => (
+                      <li
+                        key={item.id}
+                        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:gap-4 sm:px-6 sm:py-5"
+                      >
+                        <span className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
+                          <span className="font-display text-base font-semibold tracking-snug text-heading sm:text-lg">
+                            {item.public_name}
+                          </span>
+                          {item.public_description && (
+                            <span className="text-sm leading-snug text-muted-foreground">
+                              {item.public_description}
+                            </span>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
             </div>
           )}
@@ -588,9 +612,9 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
   const [busy, setBusy] = useState(false);
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface-sunken p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="eyebrow">Sections</span>
+    <section className={cn(CONTAINER, "bg-surface-sunken")}>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+        <h2 className={CONTAINER_TITLE}>Sections</h2>
         <Button size="xs" variant="ghost" onClick={() => setAdding((v) => !v)}>
           <Plus />
           New section
@@ -638,18 +662,15 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
       ) : (
         <ul className="flex flex-col gap-1">
           {sections.map((s, i) => (
-            <li
-              key={s.id}
-              className="flex items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm"
-            >
+            <li key={s.id} className={cn(ROW, "flex items-center justify-between gap-2 py-1")}>
               {renamingId === s.id ? (
                 <RenameRow section={s} onDone={() => setRenamingId(null)} />
               ) : (
                 <>
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="truncate text-sm font-medium text-heading">{s.name}</span>
+                    <span className="truncate font-medium text-heading">{s.name}</span>
                     {/* The count makes "I made a section and nothing happened" legible. */}
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    <span className={cn(CONTAINER_META, "shrink-0")}>
                       {items.filter((i) => i.menu_section_id === s.id).length} items
                     </span>
                   </span>
@@ -789,8 +810,32 @@ function AddPanel({
   const [busy, setBusy] = useState(false);
   const picked = options.find((o) => o.id === sourceId);
 
+  async function add() {
+    setBusy(true);
+    const added = await run(
+      () => createMenuItem(itemType, sourceId, name.trim(), section === NO_SECTION ? null : section),
+      "Could not add that item.",
+    );
+    setBusy(false);
+    if (added) {
+      setName("");
+      onDone();
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-edit-border bg-edit-surface p-4">
+    <EditPanel
+      onCancel={onDone}
+      onSave={add}
+      saving={busy}
+      saveDisabled={!sourceId || name.trim() === ""}
+      saveLabel={
+        <>
+          <Plus />
+          Add to menu
+        </>
+      }
+    >
       <div className="flex flex-col gap-1.5">
         <Label>
           {itemType === "coffee"
@@ -857,37 +902,7 @@ function AddPanel({
         </>
       )}
 
-      <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy || !sourceId || name.trim() === ""}
-          onClick={async () => {
-            setBusy(true);
-            const added = await run(
-              () =>
-                createMenuItem(
-                  itemType,
-                  sourceId,
-                  name.trim(),
-                  section === NO_SECTION ? null : section,
-                ),
-              "Could not add that item.",
-            );
-            setBusy(false);
-            if (added) {
-              setName("");
-              onDone();
-            }
-          }}
-        >
-          <Plus />
-          Add to menu
-        </Button>
-      </div>
-    </div>
+    </EditPanel>
   );
 }
 
@@ -916,28 +931,26 @@ function GroupDropZone({
     <section
       ref={setNodeRef}
       className={cn(
-        // @container: the card grid sizes to the SECTION's width, not the screen's, so the
-        // half-width split view gets fewer columns automatically.
-        "@container flex flex-col gap-3 rounded-lg border-2 p-4 transition-colors",
-        highlighted
-          ? "border-primary bg-surface-selected"
-          : "border-border bg-surface-sunken",
+        CONTAINER,
+        "transition-colors",
+        highlighted ? "border-primary bg-surface-selected" : "bg-surface-sunken",
       )}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">{label}</h2>
-        <span className="text-sm text-muted-foreground">
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <h2 className={CONTAINER_TITLE}>{label}</h2>
+        <span className={CONTAINER_META}>
           {count} item{count === 1 ? "" : "s"}
         </span>
       </div>
       {count === 0 ? (
-        <p className="rounded-lg border border-dashed border-[var(--slate-300)] px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className={cn(ROW, "border-dashed bg-transparent text-center text-muted-foreground")}>
           Drag an item here.
         </p>
       ) : (
-        // 1–4 across, by the section's own width (each card needs ~15rem): 1 on a phone, 2 in a
-        // half-width or portrait section, 3–4 when a section has the full width.
-        <ul className="grid list-none grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+        // Up to 4 across; auto-fit collapses unused tracks, so the cards always stretch to fill
+        // the section's width (3 cards → thirds, 2 → halves), and narrow widths drop to fewer
+        // columns once a card would fall under 14rem.
+        <ul className="grid list-none gap-2 [grid-template-columns:repeat(auto-fit,minmax(max(14rem,calc((100%_-_1.5rem)/4)),1fr))]">
           {children}
         </ul>
       )}
@@ -1021,7 +1034,7 @@ function ReadRow({
       }}
       className={cn(
         // select-none + no touch callout: a press-and-hold is a drag here, not a text selection.
-        "flex h-full cursor-grab items-start justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        "flex h-full cursor-grab items-start justify-between gap-2 rounded-lg border bg-card px-3 py-1.5 text-sm select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
         selected ? "border-primary bg-surface-selected" : "border-border hover:border-[var(--slate-300)]",
       )}
     >
@@ -1213,8 +1226,10 @@ function LinkedSource({ item }: { item: MenuItem }) {
   }, [item.item_type, sourceId]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <span className="eyebrow">Linked {view?.kind ?? TYPE_LABEL[item.item_type].toLowerCase()}</span>
+    <section className={cn(CONTAINER, "bg-card")}>
+      <h2 className={cn(CONTAINER_TITLE, "flex min-h-8 items-center")}>
+        Linked {view?.kind ?? TYPE_LABEL[item.item_type].toLowerCase()}
+      </h2>
       {missing ? (
         <p className="text-sm text-muted-foreground">The linked item can&apos;t be found.</p>
       ) : !view ? (
@@ -1223,7 +1238,7 @@ function LinkedSource({ item }: { item: MenuItem }) {
         <>
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-display text-lg font-semibold tracking-snug text-heading">
+              <span className="text-sm font-semibold text-heading">
                 {view.name}
               </span>
               {view.lines.map((l, i) => (
