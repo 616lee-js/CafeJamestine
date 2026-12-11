@@ -14,7 +14,7 @@ export default async function RecipesLayout({
   const { data } = await supabase
     .from("recipes")
     .select(
-      "id, name, recipe_type, is_standard, is_favorite, coffee_id, coffees(name), brew_methods(name)",
+      "id, name, recipe_type, is_standard, is_favorite, brew_methods(name), recipe_coffees(coffees(name))",
     )
     .order("created_at", { ascending: false });
   const recipes = (data ?? []) as unknown as RecipeListItem[];

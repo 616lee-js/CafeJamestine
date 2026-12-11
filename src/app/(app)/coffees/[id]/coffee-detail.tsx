@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ImagePlus, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ImagePlus, Pencil, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import type { Coffee, SeedRow } from "@/lib/db-types";
+import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
 import {
   Field,
   TextField,
@@ -41,6 +41,15 @@ type Names = {
 
 type UsedSession = { id: string; label: string; date: string | null; status: "active" | "complete" };
 
+export type LinkedRecipe = {
+  id: string;
+  name: string | null;
+  recipeType: RecipeType;
+  isStandard: boolean;
+  isFavorite: boolean;
+  method: string | null;
+};
+
 export function CoffeeDetail({
   coffee,
   names: initialNames,
@@ -51,6 +60,7 @@ export function CoffeeDetail({
   rating,
   ratingCount,
   sessions,
+  recipes,
 }: {
   coffee: Coffee;
   names: Names;
@@ -61,6 +71,7 @@ export function CoffeeDetail({
   rating: number | null;
   ratingCount: number;
   sessions: UsedSession[];
+  recipes: LinkedRecipe[];
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"view" | "edit">(isNew ? "edit" : "view");
@@ -436,6 +447,51 @@ export function CoffeeDetail({
 
       {/* Bags managed independently of the coffee form */}
       <BagsSection coffeeId={row.id} />
+
+      {/* Recipes filed under this coffee — the coffee → recipe direction of the many-to-many
+          link. Linking and unlinking happens on the recipe, so this side is navigation only. */}
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+          Recipes for this coffee
+        </h2>
+        {recipes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            None yet — open a recipe and link it to this coffee.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {recipes.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/recipes/${r.id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-selected"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex items-center gap-1.5 truncate font-medium text-heading">
+                      {r.isFavorite && (
+                        <Star
+                          aria-label="Favorite"
+                          className="size-[14px] shrink-0 fill-favorite text-favorite"
+                        />
+                      )}
+                      {r.name || "Untitled recipe"}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {[
+                        r.recipeType === "brewed_coffee" ? "Brewed" : "Specialty",
+                        r.method,
+                        r.isStandard ? "standard" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Sessions that used this coffee — the coffee → session direction (navigation only). */}
       <section className="flex flex-col gap-3">

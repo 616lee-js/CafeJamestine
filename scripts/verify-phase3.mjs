@@ -40,15 +40,15 @@ try {
   ok(!edit.error, "other recipe fields editable", edit.error?.message ?? "");
 
   // flag matrix: standard
-  await A.client.from("recipes").update({ is_standard: true, coffee_id: null, is_favorite: true }).eq("id", brewed.data.id);
-  const std = (await A.client.from("recipes").select("is_standard, coffee_id, is_favorite").eq("id", brewed.data.id).single()).data;
-  ok(std.is_standard === true && std.coffee_id === null, "flag: favorited standard");
+  await A.client.from("recipes").update({ is_standard: true, is_favorite: true }).eq("id", brewed.data.id);
+  const std = (await A.client.from("recipes").select("is_standard, is_favorite").eq("id", brewed.data.id).single()).data;
+  ok(std.is_standard === true && std.is_favorite === true, "flag: favorited standard");
 
-  // flag matrix: coffee-specific favorite
+  // Since 0027 coffee links are many-to-many (recipe_coffees) and independent of is_standard:
+  // a favorited STANDARD can still be linked to a coffee.
   const coffee = await A.client.from("coffees").insert({ name: `C ${ts}` }).select().single();
-  await A.client.from("recipes").update({ is_standard: false, coffee_id: coffee.data.id, is_favorite: true }).eq("id", specialty.data.id);
-  const cs = (await A.client.from("recipes").select("is_standard, coffee_id, is_favorite").eq("id", specialty.data.id).single()).data;
-  ok(cs.is_standard === false && cs.coffee_id === coffee.data.id && cs.is_favorite === true, "flag: coffee-specific favorite");
+  const link = await A.client.from("recipe_coffees").insert({ recipe_id: brewed.data.id, coffee_id: coffee.data.id }).select().single();
+  ok(!link.error, "flag: favorited standard linked to a coffee", link.error?.message ?? "");
 
   // steps: add 2, reorder (swap), delete 1
   const s1 = await A.client.from("recipe_steps").insert({ recipe_id: brewed.data.id, position: 1, description: "bloom" }).select().single();

@@ -108,8 +108,8 @@ export interface Recipe {
   name: string | null;
   recipe_type: RecipeType; // write-once
   is_standard: boolean;
+  /** Which linked coffee shows this recipe FIRST. See {@link RecipeCoffee}. */
   is_favorite: boolean;
-  coffee_id: string | null;
   brew_method_id: string | null;
   brewer_device_id: string | null;
   grinder_id: string | null;
@@ -204,6 +204,20 @@ export interface TastingEntry {
   category_id: string;
   rating: number | null;
   notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Recipe <-> coffee, many-to-many: one recipe can serve several coffees, one coffee can have
+ * several recipes. Independent of `Recipe.is_standard` — a generalist recipe may be linked to
+ * any number of coffees.
+ */
+export interface RecipeCoffee {
+  id: string;
+  user_id: string;
+  recipe_id: string;
+  coffee_id: string;
   created_at: string;
   updated_at: string;
 }

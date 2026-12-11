@@ -11,7 +11,7 @@ import { isRedirectError } from "@/components/action-button";
 import { createSession } from "../actions";
 
 type ActiveCoffee = { coffeeId: string; name: string; activeBagId: string };
-type RecipeOpt = { id: string; name: string | null; is_standard: boolean; coffee: string | null };
+type RecipeOpt = { id: string; name: string | null; is_standard: boolean; coffees: string[] };
 type SessionOpt = { id: string; label: string };
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString() : "draft");
@@ -52,7 +52,7 @@ export function NewSessionWizard() {
     const supabase = createClient();
     supabase
       .from("recipes")
-      .select("id, name, is_standard, coffees(name)")
+      .select("id, name, is_standard, recipe_coffees(coffees(name))")
       .eq("recipe_type", recipeType)
       .order("name")
       .then(({ data }) => {
@@ -62,7 +62,11 @@ export function NewSessionWizard() {
             id: String(r.id),
             name: (r.name as string | null) ?? null,
             is_standard: Boolean(r.is_standard),
-            coffee: (r.coffees as { name: string | null } | null)?.name ?? null,
+            // Many-to-many now: a recipe can be filed under any number of coffees.
+            coffees: ((r.recipe_coffees as { coffees: { name: string | null } | null }[] | null) ?? [])
+              .map((l) => l.coffees?.name)
+              .filter((n): n is string => !!n)
+              .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })),
           })),
         );
       });
@@ -207,7 +211,15 @@ export function NewSessionWizard() {
                   <li key={r.id}>
                     <ChoiceRow
                       title={r.name || "Untitled recipe"}
-                      trailing={r.is_standard ? "standard" : r.coffee}
+                      trailing={
+                        r.is_standard
+                          ? "standard"
+                          : r.coffees.length === 0
+                            ? null
+                            : r.coffees.length === 1
+                              ? r.coffees[0]
+                              : `${r.coffees.length} coffees`
+                      }
                       disabled={busy}
                       onClick={() => start("recipe", r.id)}
                     />

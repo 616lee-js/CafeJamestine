@@ -19,7 +19,6 @@ import {
 } from "@/components/fields";
 import { secondsToMMSS } from "@/lib/format";
 import { ReferenceSelect } from "@/components/reference-select";
-import { CoffeeSelect } from "@/components/coffee-select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -33,11 +32,11 @@ import { deleteRecipe } from "../actions";
 import { ActionButton } from "@/components/action-button";
 import { StepsEditor } from "@/components/steps-editor";
 import { IngredientsEditor } from "@/components/ingredients-editor";
+import { RecipeCoffeeLinks, type CoffeeLink } from "@/components/recipe-coffee-links";
 
 const NONE = "__none__";
 type EquipOpt = { id: string; name: string | null; category: string | null };
 type Names = {
-  coffee: string | null;
   roaster: string | null;
   country: string | null;
   process: string | null;
@@ -46,12 +45,14 @@ type Names = {
 export function RecipeDetail({
   recipe,
   names: initialNames,
+  coffeeLinks,
   brewMethods,
   equipment,
   isNew,
 }: {
   recipe: Recipe;
   names: Names;
+  coffeeLinks: CoffeeLink[];
   brewMethods: BrewMethod[];
   equipment: EquipOpt[];
   isNew: boolean;
@@ -85,7 +86,6 @@ export function RecipeDetail({
       name: draft.name,
       is_standard: draft.is_standard,
       is_favorite: draft.is_favorite,
-      coffee_id: draft.coffee_id,
       brew_method_id: draft.brew_method_id,
       brewer_device_id: draft.brewer_device_id,
       grinder_id: draft.grinder_id,
@@ -136,7 +136,6 @@ export function RecipeDetail({
     const f = familyOf(draft.brew_method_id);
     return f === "espresso" ? "Preinfusion" : f === "filter" ? "Bloom" : "Bloom / Preinfusion";
   })();
-  const favoriteVisible = draft.is_standard || draft.coffee_id != null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -164,7 +163,7 @@ export function RecipeDetail({
                 <Badge variant="secondary">{brewed ? "Brewed coffee" : "Specialty drink"}</Badge>
                 {[
                   brewed ? methodName(row.brew_method_id) : null,
-                  row.is_standard ? "standard" : names.coffee,
+                  row.is_standard ? "standard" : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -191,10 +190,7 @@ export function RecipeDetail({
             </div>
           </div>
           <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
-            <ViewRow
-              label="Scope"
-              value={row.is_standard ? "Standard (generalist)" : names.coffee ? `For ${names.coffee}` : "Unfiled"}
-            />
+            <ViewRow label="Scope" value={row.is_standard ? "Standard (generalist)" : "Specific"} />
             {brewed && <ViewRow label="Method" value={methodName(row.brew_method_id)} />}
             {brewed && <ViewRow label="Brewer" value={equipName(row.brewer_device_id)} />}
             {brewed && <ViewRow label="Grinder" value={equipName(row.grinder_id)} />}
@@ -210,6 +206,9 @@ export function RecipeDetail({
             {brewed && row.is_standard && <ViewRow label="For country" value={names.country} />}
             {brewed && row.is_standard && <ViewRow label="For process" value={names.process} />}
           </div>
+          {/* Filing this recipe under coffees is a cataloguing act, not an edit to the recipe,
+              so it lives in the read view and writes as you go. */}
+          <RecipeCoffeeLinks recipeId={row.id} links={coffeeLinks} />
           {!brewed && (
             <IngredientsEditor parentField="recipe_id" parentId={row.id} readOnly showMultiplier />
           )}
@@ -249,32 +248,20 @@ export function RecipeDetail({
             <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               Classification
             </h2>
+            {/* is_standard no longer forbids coffee links — it only describes the recipe.
+                Coffees are linked from the read view, any number of them. */}
             <SwitchField
               label="Standard (generalist) recipe"
+              hint="Written for no coffee in particular. You can still link it to coffees."
               defaultChecked={draft.is_standard}
-              onCommit={(v) =>
-                set(v ? { is_standard: true, coffee_id: null } : { is_standard: false })
-              }
+              onCommit={(v) => set({ is_standard: v })}
             />
-            {brewed && !draft.is_standard && (
-              <Field label="Coffee" hint="Makes this a coffee-specific recipe">
-                <CoffeeSelect
-                  value={draft.coffee_id}
-                  valueName={draftNames.coffee}
-                  onChange={(id, name) => {
-                    set(id ? { coffee_id: id } : { coffee_id: null, is_favorite: false });
-                    setDraftNames((n) => ({ ...n, coffee: name }));
-                  }}
-                />
-              </Field>
-            )}
-            {favoriteVisible && (
-              <SwitchField
-                label={draft.is_standard ? "Favorite" : "Favorite for this coffee"}
-                defaultChecked={draft.is_favorite}
-                onCommit={(v) => set({ is_favorite: v })}
-              />
-            )}
+            <SwitchField
+              label="Favorite"
+              hint="Shown first wherever this recipe's coffees are brewed."
+              defaultChecked={draft.is_favorite}
+              onCommit={(v) => set({ is_favorite: v })}
+            />
           </section>
 
           {/* Brew params — brewed only */}

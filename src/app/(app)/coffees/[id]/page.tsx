@@ -1,12 +1,22 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { Coffee, SeedRow } from "@/lib/db-types";
+import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
 import { coffeeRating } from "@/lib/compute";
 import { CoffeeDetail } from "./coffee-detail";
 
 export const dynamic = "force-dynamic";
 
 type Named = { name: string } | null;
+type LinkedRecipeRow = {
+  recipes: {
+    id: string;
+    name: string | null;
+    recipe_type: RecipeType;
+    is_standard: boolean;
+    is_favorite: boolean;
+    brew_methods: { name: string } | null;
+  } | null;
+};
 type CoffeeWithNames = Coffee & {
   roasters: Named;
   countries: Named;
@@ -83,9 +93,33 @@ export default async function CoffeePage({
     status: s.status,
   }));
 
+  // Recipes filed under this coffee — the coffee -> recipe direction of the many-to-many link.
+  // Favorites first, then alphabetical: the same order the orders screen pages through.
+  const { data: linkRows } = await supabase
+    .from("recipe_coffees")
+    .select("recipes(id, name, recipe_type, is_standard, is_favorite, brew_methods(name))")
+    .eq("coffee_id", id);
+  const recipes = ((linkRows ?? []) as unknown as LinkedRecipeRow[])
+    .map((l) => l.recipes)
+    .filter((r): r is NonNullable<LinkedRecipeRow["recipes"]> => r != null)
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      recipeType: r.recipe_type,
+      isStandard: r.is_standard,
+      isFavorite: r.is_favorite,
+      method: r.brew_methods?.name ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.isFavorite) - Number(a.isFavorite) ||
+        (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" }),
+    );
+
   return (
     <CoffeeDetail
       sessions={sessions}
+      recipes={recipes}
       coffee={coffee}
       names={{
         roaster: coffee.roasters?.name ?? null,

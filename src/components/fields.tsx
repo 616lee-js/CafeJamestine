@@ -271,17 +271,22 @@ export function DateField({
 
 export function SwitchField({
   label,
+  hint,
   defaultChecked,
   onCommit,
 }: {
   label: string;
+  hint?: string;
   defaultChecked: boolean;
   onCommit: (v: boolean) => void;
 }) {
   const [checked, setChecked] = useState(defaultChecked);
   return (
     <div className="flex min-h-11 items-center justify-between gap-4 rounded-lg border border-border bg-card px-3 py-2">
-      <Label className="text-sm">{label}</Label>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <Label className="text-sm">{label}</Label>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </span>
       <Switch
         checked={checked}
         onCheckedChange={(c) => {

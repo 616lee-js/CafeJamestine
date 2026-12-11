@@ -14,17 +14,24 @@ export type RecipeListItem = {
   recipe_type: RecipeType;
   is_standard: boolean;
   is_favorite: boolean;
-  coffee_id: string | null;
-  coffees: { name: string | null } | null;
   brew_methods: { name: string } | null;
+  recipe_coffees: { coffees: { name: string | null } | null }[] | null;
 };
+
+/** Coffee names this recipe is filed under, alphabetical. Many-to-many, so this is a list. */
+function linkedCoffees(r: RecipeListItem): string[] {
+  return (r.recipe_coffees ?? [])
+    .map((l) => l.coffees?.name)
+    .filter((n): n is string => !!n)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
 
 type ScopeFilter = "all" | "standard" | "coffee" | "favorite";
 
 const SCOPES: { v: ScopeFilter; label: string }[] = [
   { v: "all", label: "All" },
   { v: "standard", label: "Standards" },
-  { v: "coffee", label: "Coffee-specific" },
+  { v: "coffee", label: "Linked to a coffee" },
   { v: "favorite", label: "Favorites" },
 ];
 
@@ -37,7 +44,9 @@ export function RecipeList({ recipes }: { recipes: RecipeListItem[] }) {
 
   const filtered = recipes.filter((r) => {
     if (scope === "standard" && !r.is_standard) return false;
-    if (scope === "coffee" && r.coffee_id == null) return false;
+    // A recipe is "linked" if it has at least one coffee. Being a standard no longer excludes
+    // that, so the two filters deliberately overlap.
+    if (scope === "coffee" && linkedCoffees(r).length === 0) return false;
     if (scope === "favorite" && !r.is_favorite) return false;
     return true;
   });
@@ -76,12 +85,22 @@ export function RecipeList({ recipes }: { recipes: RecipeListItem[] }) {
                   key={r.id}
                   href={`/recipes/${r.id}`}
                   name={r.name || "Untitled recipe"}
-                  meta={[
-                    r.brew_methods?.name,
-                    r.is_standard ? "standard" : r.coffees?.name,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  meta={(() => {
+                    const coffees = linkedCoffees(r);
+                    const forCoffees =
+                      coffees.length === 0
+                        ? null
+                        : coffees.length === 1
+                          ? coffees[0]
+                          : `${coffees.length} coffees`;
+                    return [
+                      r.brew_methods?.name,
+                      r.is_standard ? "standard" : null,
+                      forCoffees,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                  })()}
                   selected={r.id === selectedId}
                   trailing={
                     r.is_favorite ? (

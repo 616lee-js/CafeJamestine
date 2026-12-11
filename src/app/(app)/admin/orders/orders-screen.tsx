@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Play, Plus, Star, Trash2, X } from "lucide-react";
 import type {
   CafeSessionStatus,
   HomeCafeSession,
@@ -40,21 +40,29 @@ import {
 
 export type IngredientLine = { name: string; amount: string | null };
 
+/** One brewed-coffee parameter as a label/value row — rendered exactly like an ingredient. */
+export type BrewParam = { label: string; value: string };
+
+export type ResolvedRecipe = {
+  id: string;
+  name: string | null;
+  isFavorite: boolean;
+  method: string | null;
+  /** Brewer, grind, dose, water, temperature. Empty for specialty drinks. */
+  params: BrewParam[];
+  ingredients: IngredientLine[];
+  steps: RecipeStep[];
+};
+
 export type OrderView = {
   order: Order;
   itemName: string;
   itemType: MenuItemType | null;
-  recipe: {
-    id: string;
-    name: string | null;
-    method: string | null;
-    dose_grams: number | null;
-    water_grams: number | null;
-    water_temp_celsius: number | null;
-    grind_setting: string | null;
-    steps: RecipeStep[];
-    ingredients: IngredientLine[];
-  } | null;
+  /**
+   * Coffee items: every recipe linked to the coffee, favourites first — the admin pages through
+   * them. Specialty items: the one recipe the menu item points at. Empty when nothing resolves.
+   */
+  recipes: ResolvedRecipe[];
 };
 
 const STATUS_LABEL: Record<CafeSessionStatus, string> = {
@@ -540,7 +548,7 @@ function EditPanel({
  */
 function OrderCard({ view }: { view: OrderView }) {
   // The item name is already inside orderTitle(view) — "[item] — [visitor name]".
-  const { order, itemType, recipe } = view;
+  const { order, itemType } = view;
 
   return (
     <article
@@ -611,93 +619,204 @@ function OrderCard({ view }: { view: OrderView }) {
         </div>
       )}
 
-      <div className="flex flex-col gap-4 px-5 py-4">
-        <span className="eyebrow">
-          {itemType === "coffee" ? "Favorite recipe for this coffee" : "Recipe"}
-        </span>
-
-        {recipe === null ? (
-          <p className="text-sm text-muted-foreground">
-            {itemType === "coffee"
-              ? "No favorite recipe set for this coffee yet — brew it however you like."
-              : "That recipe is no longer available."}
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <span className="font-medium text-heading">{recipe.name || "Untitled recipe"}</span>
-              {recipe.method && (
-                <span className="text-sm text-muted-foreground">{recipe.method}</span>
-              )}
-            </div>
-
-            {/* Brewed coffee: the parameters. Specialty: the ingredient list. A specialty drink
-                keeps ingredients and steps as two separate lists by design, so both show. */}
-            {recipe.ingredients.length > 0 && (
-              <dl className="flex flex-col gap-1">
-                {recipe.ingredients.map((ing, i) => (
-                  <div
-                    key={i}
-                    className="flex items-baseline justify-between gap-4 border-b border-dotted border-border pb-1 last:border-0"
-                  >
-                    <dt className="text-base text-heading">{ing.name}</dt>
-                    <dd className="shrink-0 text-base tabular-nums text-muted-foreground">
-                      {ing.amount ?? "—"}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            {(recipe.dose_grams != null ||
-              recipe.water_grams != null ||
-              recipe.water_temp_celsius != null ||
-              recipe.grind_setting) && (
-              <div className="flex flex-wrap gap-x-8 gap-y-2">
-                <Param label="Dose (g)" value={recipe.dose_grams} />
-                <Param label="Water (g)" value={recipe.water_grams} />
-                <Param label="Temp (°C)" value={recipe.water_temp_celsius} />
-                <Param label="Grind" value={recipe.grind_setting} />
-              </div>
-            )}
-
-            {recipe.steps.length > 0 && (
-              <ol className="flex flex-col gap-1">
-                {recipe.steps.map((s, i) => (
-                  <li key={s.id} className="flex items-baseline gap-3 text-base">
-                    <span className="w-14 shrink-0 tabular-nums text-muted-foreground">
-                      {secondsToMMSS(s.timestamp_seconds) || `${i + 1}.`}
-                    </span>
-                    <span className="flex-1 text-heading">{s.description}</span>
-                    {s.target_weight_grams != null && (
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {s.target_weight_grams} g
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            {recipe.ingredients.length === 0 && recipe.steps.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                This recipe has no ingredients or steps recorded.
-              </p>
-            )}
-          </>
-        )}
-      </div>
+      {/* Keyed by order: moving to another order starts that order's recipes at the first. */}
+      <RecipeCarousel key={order.id} recipes={view.recipes} itemType={itemType} />
     </article>
   );
 }
 
-function Param({ label, value }: { label: string; value: string | number | null }) {
-  if (value == null || value === "") return null;
+/**
+ * The recipe(s) to brew this order from.
+ *
+ * A coffee can have several linked recipes, so they are paged one at a time: ← / → on a
+ * keyboard, a horizontal swipe on the iPad, or the chevron buttons, which are also what makes
+ * the other two discoverable. Paging clamps at the ends rather than wrapping — with a visible
+ * "2 / 3" a wrap reads as a jump, not a step.
+ */
+function RecipeCarousel({
+  recipes,
+  itemType,
+}: {
+  recipes: ResolvedRecipe[];
+  itemType: MenuItemType | null;
+}) {
+  const [index, setIndex] = useState(0);
+  const count = recipes.length;
+  // A live refresh can shrink the list underneath us (a recipe unlinked mid-sitting); clamp
+  // instead of rendering nothing.
+  const current = count === 0 ? 0 : Math.min(index, count - 1);
+  const recipe = recipes[current] ?? null;
+
+  const go = useCallback(
+    (delta: number) =>
+      setIndex((i) => {
+        // Step from what is SHOWN, which after a shrink can be less than the stored index.
+        const from = Math.min(i, count - 1);
+        return Math.max(0, Math.min(count - 1, from + delta));
+      }),
+    [count],
+  );
+
+  // Arrow keys work page-wide while more than one recipe is on offer — the admin's hands are
+  // usually busy, and focus is wherever they last tapped. Typing fields, open menus and confirm
+  // dialogs keep their own arrow keys.
+  useEffect(() => {
+    if (count < 2) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const t = e.target as HTMLElement | null;
+      if (t) {
+        if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+        if (t.closest('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"],[role="slider"]')) return;
+      }
+      e.preventDefault();
+      go(e.key === "ArrowLeft" ? -1 : 1);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [count, go]);
+
+  // Swipe: measured between touchstart and touchend, and only counted when the gesture is
+  // clearly horizontal, so a vertical scroll through a long recipe never pages by accident.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  function onTouchStart(e: React.TouchEvent) {
+    // A second finger means pinch-zoom, not a swipe.
+    touch.current =
+      count > 1 && e.touches.length === 1
+        ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+        : null;
+  }
+  function onTouchEnd(e: React.TouchEvent) {
+    const start = touch.current;
+    touch.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    go(dx < 0 ? 1 : -1);
+  }
+
+  const heading =
+    itemType === "coffee" ? (count > 1 ? "Recipes for this coffee" : "Recipe for this coffee") : "Recipe";
+
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="eyebrow">{label}</span>
-      <span className="text-base tabular-nums text-heading">{value}</span>
-    </div>
+    <section
+      aria-roledescription={count > 1 ? "carousel" : undefined}
+      aria-label={heading}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      // Vertical scrolling and pinch-zoom stay native; horizontal pans come to the handlers.
+      style={count > 1 ? { touchAction: "pan-y pinch-zoom" } : undefined}
+      className="flex flex-col gap-4 px-5 py-4"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="eyebrow">{heading}</span>
+        {count > 1 && (
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-11"
+              disabled={current === 0}
+              onClick={() => go(-1)}
+              aria-label="Previous recipe"
+            >
+              <ChevronLeft />
+            </Button>
+            <span className="min-w-12 text-center text-sm tabular-nums text-muted-foreground" aria-live="polite">
+              {current + 1} / {count}
+            </span>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-11"
+              disabled={current === count - 1}
+              onClick={() => go(1)}
+              aria-label="Next recipe"
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {recipe === null ? (
+        <p className="text-sm text-muted-foreground">
+          {itemType === "coffee"
+            ? "No recipe is linked to this coffee yet. Link one from its recipe page — brew it however you like for now."
+            : "That recipe is no longer available."}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <span className="flex items-center gap-1.5 font-medium text-heading">
+              {recipe.isFavorite && (
+                <Star aria-label="Favorite" className="size-[14px] shrink-0 fill-favorite text-favorite" />
+              )}
+              {recipe.name || "Untitled recipe"}
+            </span>
+            {recipe.method && <span className="text-sm text-muted-foreground">{recipe.method}</span>}
+          </div>
+
+          {/* Brewed coffee: its parameters. Specialty: its ingredients. Same row shape for both,
+              so either reads as "what goes in, and how much". */}
+          {recipe.params.length > 0 && (
+            <AmountList rows={recipe.params.map((p) => ({ name: p.label, amount: p.value }))} />
+          )}
+          {recipe.ingredients.length > 0 && <AmountList rows={recipe.ingredients} />}
+
+          {recipe.steps.length > 0 && (
+            <ol className="flex flex-col gap-1">
+              {recipe.steps.map((s, i) => (
+                <li key={s.id} className="flex items-baseline gap-3 text-base">
+                  <span className="w-14 shrink-0 tabular-nums text-muted-foreground">
+                    {secondsToMMSS(s.timestamp_seconds) || `${i + 1}.`}
+                  </span>
+                  <span className="flex-1 text-heading">{s.description}</span>
+                  {s.target_weight_grams != null && (
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {s.target_weight_grams} g
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {recipe.params.length === 0 &&
+            recipe.ingredients.length === 0 &&
+            recipe.steps.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                This recipe has no parameters, ingredients or steps recorded.
+              </p>
+            )}
+
+          {count > 1 && (
+            <p className="text-xs text-muted-foreground">← → or swipe to see the other recipes.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function AmountList({ rows }: { rows: IngredientLine[] }) {
+  return (
+    <dl className="flex flex-col gap-1">
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className="flex items-baseline justify-between gap-4 border-b border-dotted border-border pb-1 last:border-0"
+        >
+          <dt className="text-base text-heading">{row.name}</dt>
+          <dd className="shrink-0 text-base tabular-nums text-muted-foreground">{row.amount ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
