@@ -320,6 +320,14 @@
   color: var(--muted-foreground);
 }
 
+/* Thin, quiet scrollbar for in-popover lists: no arrow buttons, a slim rounded thumb, no
+   track. Standard properties only — where they apply, Chromium ignores ::-webkit-scrollbar.
+   iPad Safari draws overlay scrollbars regardless, so this mainly changes desktop. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: var(--slate-300) transparent;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -206,14 +206,14 @@ export function RecipeDetail({
             {brewed && row.is_standard && <ViewRow label="For country" value={names.country} />}
             {brewed && row.is_standard && <ViewRow label="For process" value={names.process} />}
           </div>
-          {/* Filing this recipe under coffees is a cataloguing act, not an edit to the recipe,
-              so it lives in the read view and writes as you go. */}
-          <RecipeCoffeeLinks recipeId={row.id} links={coffeeLinks} />
           {!brewed && (
             <IngredientsEditor parentField="recipe_id" parentId={row.id} readOnly showMultiplier />
           )}
           <StepsEditor parentField="recipe_id" parentId={row.id} mode={row.recipe_type} readOnly />
           <ViewRow label="Notes" value={row.notes} />
+          {/* Below the recipe itself. Filing it under coffees is a cataloguing act, not an
+              edit, so it lives in the read view and writes as you go. */}
+          <RecipeCoffeeLinks recipeId={row.id} links={coffeeLinks} />
         </div>
       ) : (
         /* ---------- EDIT ---------- */
