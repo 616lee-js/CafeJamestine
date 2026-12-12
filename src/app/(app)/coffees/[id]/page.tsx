@@ -138,6 +138,7 @@ export default async function CoffeePage({
     supabase
       .from("tasting_categories")
       .select("id, slug, display, guidance, sort_order")
+      .eq("retired", false)
       .order("sort_order"),
     supabase
       .from("coffee_feedback")

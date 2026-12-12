@@ -39,7 +39,7 @@ export type FeedbackRow = {
  * overalls averaged (computed by the page) unless `coffees.rating_override` is set.
  */
 export type OverallFeedback = {
-  /** The session overalls averaged and rounded to 0.5. Null if no session gave one. */
+  /** The session overalls averaged and rounded to a whole number. Null if no session gave one. */
   average: number | null;
   /** How many completed sessions gave an overall. */
   ratedCount: number;
@@ -187,11 +187,11 @@ function OverallEditor({
     let next: number | null = null;
     if (value.trim() !== "") {
       const n = Number(value);
-      if (!Number.isFinite(n) || n < 1 || n > 10) {
-        toast.error("Overall enjoyment must be between 1 and 10.");
+      if (!Number.isFinite(n) || n < 0 || n > 10) {
+        toast.error("Overall enjoyment must be between 0 and 10.");
         return;
       }
-      next = Math.round(n * 2) / 2;
+      next = Math.round(n);
     }
     setBusy(true);
     const { error } = await createClient()
@@ -215,16 +215,20 @@ function OverallEditor({
       saving={busy || pending}
     >
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="fb-overall">Rating (1–10)</Label>
+        <Label htmlFor="fb-overall">Rating (0–10)</Label>
         <Input
           id="fb-overall"
-          inputMode="decimal"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={10}
+          step={1}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={overall.average != null ? `Average: ${fmt(overall.average)}` : "No average yet"}
           className="h-11 w-40"
         />
-        <p className="text-xs text-muted-foreground">Leave empty to use the session average. 0.5 steps.</p>
+        <p className="text-xs text-muted-foreground">Leave empty to use the session average. Standalone, whole numbers 0–10.</p>
       </div>
     </EditPanel>
   );

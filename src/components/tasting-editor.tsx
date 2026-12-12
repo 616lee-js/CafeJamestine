@@ -171,9 +171,8 @@ export function TastingEditor({
             </div>
           ) : (
             <RatingField
-              label="Overall enjoyment (1–10)"
+              label="Overall enjoyment"
               defaultValue={overall}
-              hint="Standalone enjoyment, set directly (1–10, 0.5 steps)"
               onCommit={saveOverall}
             />
           )}

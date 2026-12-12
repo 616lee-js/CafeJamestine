@@ -9,8 +9,9 @@ export function roundHalf(n: number): number {
 }
 
 // A coffee's aggregate rating: manual override wins; else avg of its completed sessions'
-// standalone overall_rating values, round 0.5. (Per-category 1–5 are prominence, not enjoyment,
-// and are NOT averaged into this.)
+// standalone overall_rating values, rounded to a whole number (overall enjoyment is 0–10 in whole
+// numbers). Per-category 1–5 averages keep rounding to 0.5 with roundHalf. (Per-category 1–5 are
+// prominence, not enjoyment, and are NOT averaged into this.)
 export function coffeeRating(
   sessionOveralls: (number | null | undefined)[],
   override: number | null | undefined,
@@ -18,7 +19,7 @@ export function coffeeRating(
   if (override != null) return override;
   const filled = sessionOveralls.filter((r): r is number => r != null);
   if (filled.length === 0) return null;
-  return roundHalf(filled.reduce((a, b) => a + b, 0) / filled.length);
+  return Math.round(filled.reduce((a, b) => a + b, 0) / filled.length);
 }
 
 // Coffee-level status from its bags: most-active wins.

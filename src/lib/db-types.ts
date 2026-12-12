@@ -70,6 +70,7 @@ export interface Coffee {
   elevation: string | null;
   salinity: string | null;
   humidity: string | null;
+  /** Overall enjoyment override: a whole number 0–10 (smallint since 0033). */
   rating_override: number | null;
   created_at: string;
   updated_at: string;
@@ -189,12 +190,15 @@ export interface TastingCategory {
   display: string;
   guidance: string;
   sort_order: number | null;
+  /** Retired categories (clarity, complexity) keep their rows and entries but are not offered. */
+  retired: boolean;
 }
 
 export interface Tasting {
   id: string;
   user_id: string;
   session_id: string | null;
+  /** Overall enjoyment: a whole number 0–10 (smallint since 0033). */
   overall_rating: number | null;
   created_at: string;
   updated_at: string;

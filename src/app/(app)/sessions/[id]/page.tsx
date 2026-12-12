@@ -67,6 +67,7 @@ export default async function SessionPage({
   const { data: categories } = await supabase
     .from("tasting_categories")
     .select("id, slug, display, guidance, sort_order")
+    .eq("retired", false)
     .order("sort_order");
 
   let bagEvents: Pick<CoffeeBagStatusEvent, "status" | "changed_at">[] = [];

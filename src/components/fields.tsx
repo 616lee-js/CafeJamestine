@@ -154,7 +154,7 @@ export function MoneyField({
   );
 }
 
-// Rating: 1–10 in 0.5 steps (coffee override + overall enjoyment).
+// Overall enjoyment: a whole number 0–10.
 export function RatingField({
   label,
   defaultValue,
@@ -168,11 +168,15 @@ export function RatingField({
 }) {
   const [v, setV] = useState(defaultValue == null ? "" : String(defaultValue));
   return (
-    <Field label={label} hint={hint ?? "1–10, 0.5 steps"}>
+    <Field label={label} hint={hint ?? "Standalone, whole numbers 0–10"}>
       <Input
-        inputMode="decimal"
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={10}
+        step={1}
         value={v}
-        placeholder="e.g. 8.5"
+        placeholder="e.g. 8"
         onChange={(e) => setV(e.target.value)}
         onBlur={() => {
           if (v.trim() === "") {
@@ -184,7 +188,7 @@ export function RatingField({
             setV("");
             return onCommit(null);
           }
-          const clamped = Math.min(10, Math.max(1, Math.round(n * 2) / 2));
+          const clamped = Math.min(10, Math.max(0, Math.round(n)));
           setV(String(clamped));
           onCommit(clamped);
         }}
