@@ -839,5 +839,5 @@ function CafeStatusBadge({ status }: { status: CafeSessionStatus }) {
 function OrderStatusBadge({ status }: { status: Order["status"] }) {
   if (status === "completed") return <Badge tone="bag-active">completed</Badge>;
   if (status === "cancelled") return <Badge tone="bag-finished">cancelled</Badge>;
-  return <Badge tone="session-active" dot>active</Badge>;
+  return <Badge tone="session-active" dot>in progress</Badge>;
 }

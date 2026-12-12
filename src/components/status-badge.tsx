@@ -30,7 +30,8 @@ export function SessionStatusBadge({
       dot={status === "active"}
       className={className}
     >
-      {status}
+      {/* Label only: the stored value stays "active". */}
+      {status === "active" ? "in progress" : status}
     </Badge>
   );
 }
