@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PublicMenuItem } from "@/lib/db-types";
+import { formatMenuDate } from "@/lib/format";
 import { PublicMenuHeader } from "@/components/public-menu";
 import { MenuBoard } from "./menu-board";
 
@@ -32,18 +33,9 @@ export default async function PublicMenuPage() {
   const menu = (menuRes.data ?? []) as PublicMenuItem[];
   // Fail closed: if we cannot confirm a session is active, never offer the order form.
   const orderingOpen = !unreachable && openRes.data === true;
-  // The open session's date: weekday, month and day, no year. A bare "YYYY-MM-DD" is read and
-  // formatted in UTC so it can't shift a day with the server's own time zone.
+  // The open session's date, shown under the ornament while ordering is open.
   const sessionDate = typeof dateRes.data === "string" ? dateRes.data : null;
-  const dateLabel =
-    orderingOpen && sessionDate
-      ? new Date(`${sessionDate}T00:00:00Z`).toLocaleDateString([], {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-          timeZone: "UTC",
-        })
-      : null;
+  const dateLabel = orderingOpen && sessionDate ? formatMenuDate(sessionDate) : null;
 
   return (
     // Phone-first: one column at every width, roughly the same from sm up.

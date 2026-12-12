@@ -23,3 +23,17 @@ export function mmssToSeconds(v: string): number | null {
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2]);
 }
+
+/**
+ * The public menu's session date: weekday, month and day, no year — "Saturday, December 13".
+ * A bare "YYYY-MM-DD" is read and formatted in UTC so it can't shift a day with the server's
+ * own time zone.
+ */
+export function formatMenuDate(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString([], {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}

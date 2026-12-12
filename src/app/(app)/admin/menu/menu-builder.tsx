@@ -35,7 +35,7 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { MenuItem, MenuItemType, MenuSection } from "@/lib/db-types";
+import type { MenuItem, MenuItemType, MenuSection, PublicMenuItem } from "@/lib/db-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,12 @@ import {
 import { toast } from "sonner";
 import { actionError, thrownMessage } from "@/lib/action-result";
 import { ActionButton } from "@/components/action-button";
-import { Logo } from "@/components/logo";
+import {
+  PublicMenuHeader,
+  PublicMenuList,
+  SHOW_ALL,
+  groupPublicMenu,
+} from "@/components/public-menu";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { EmptyPanel } from "@/components/empty-panel";
@@ -133,14 +138,22 @@ function sourceIdOf(item: MenuItem): string {
   return item.inventory_item_id ?? "";
 }
 
-/**
- * One visual language for the builder. Every grouping box (the section manager, each section,
- * the linked-item panel) is a CONTAINER with the same header; everything inside one is a ROW.
- */
-const CONTAINER = "flex flex-col gap-2 rounded-xl border border-border p-3";
-const CONTAINER_TITLE = "text-sm font-semibold text-heading";
-const CONTAINER_META = "text-xs tabular-nums text-muted-foreground";
-const ROW = "rounded-lg border border-border bg-card px-3 py-2 text-sm";
+const TYPE_ICON: Record<MenuItemType, typeof Coffee> = {
+  coffee: Coffee,
+  specialty: GlassWater,
+  inventory: Leaf,
+};
+
+/** The item's type as a quiet tag: a 12px icon and its name. */
+function TypeTag({ type }: { type: MenuItemType }) {
+  const Icon = TYPE_ICON[type];
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+      <Icon aria-hidden className="size-3" />
+      {TYPE_LABEL[type]}
+    </span>
+  );
+}
 
 /** The value a Select uses for "no section"; Radix cannot hold an empty-string value. */
 const NO_SECTION = "__none__";
@@ -208,12 +221,15 @@ export function MenuBuilder({
   coffees,
   specialties,
   inventory,
+  preview,
 }: {
   items: MenuItem[];
   sections: MenuSection[];
   coffees: SourceOption[];
   specialties: SourceOption[];
   inventory: SourceOption[];
+  /** What the public menu's header says right now. */
+  preview: { open: boolean; dateLabel: string | null };
 }) {
   const optionsFor = (t: MenuItemType) =>
     t === "coffee" ? coffees : t === "specialty" ? specialties : inventory;
@@ -348,33 +364,37 @@ export function MenuBuilder({
         }
         action={
           /* Edit vs. preview: the edit view shows the machinery, the preview shows the menu. */
-          <div className="flex items-center gap-1 rounded-full border border-border bg-surface-sunken p-1">
-            <Button
-              size="sm"
-              variant={mode === "edit" ? "default" : "ghost"}
-              aria-pressed={mode === "edit"}
-              onClick={() => setMode("edit")}
-            >
-              <Pencil />
-              Edit
-            </Button>
-            <Button
-              size="sm"
-              variant={mode === "preview" ? "default" : "ghost"}
-              aria-pressed={mode === "preview"}
-              onClick={() => setMode("preview")}
-            >
-              <Eye />
-              Preview
-            </Button>
+          <div className="inline-flex gap-0.5 rounded-full border border-border bg-surface-sunken p-[3px]">
+            {(
+              [
+                ["edit", "Edit", Pencil],
+                ["preview", "Preview", Eye],
+              ] as const
+            ).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                onClick={() => setMode(value)}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors [&_svg]:size-4",
+                  mode === value
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-transparent text-body hover:text-heading",
+                )}
+              >
+                <Icon aria-hidden />
+                {label}
+              </button>
+            ))}
           </div>
         }
       />
 
-    <div className={cn("grid items-start gap-6", split ? "grid-cols-2" : "grid-cols-1")}>
+    <div className={cn("grid items-start gap-6", split ? "grid-cols-[minmax(0,1fr)_400px]" : "grid-cols-1")}>
     <div className="flex min-w-0 flex-col gap-6">
       {mode === "preview" ? (
-        <MenuPreview groups={groups} />
+        <MenuPreview groups={groups} sections={sections} preview={preview} />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -428,7 +448,7 @@ export function MenuBuilder({
             />
           )}
 
-          <div className="max-w-[var(--detail-measure)]">
+          <div className="max-w-[640px]">
             <SectionManager sections={sections} items={ordered} />
           </div>
 
@@ -505,8 +525,8 @@ export function MenuBuilder({
                   as nothing happening on a touch screen. */}
               <DragOverlay>
                 {draggingId ? (
-                  <div className="w-60 rounded-xl border border-primary bg-card p-3 shadow-md">
-                    <span className="font-medium text-heading">
+                  <div className="w-60 rounded-[10px] border border-primary bg-card py-2.5 pr-2 pl-3.5 shadow-md">
+                    <span className="text-[15px] font-semibold text-heading">
                       {ordered.find((i) => i.id === draggingId)?.public_name}
                     </span>
                   </div>
@@ -538,69 +558,110 @@ export function MenuBuilder({
 }
 
 /**
- * A read-only rendering of the menu as visitors meet it — grouped, in order, off-menu items
- * absent. It approximates /menu rather than importing MenuBoard: MenuBoard is the ordering
- * surface, and a preview that can place real orders would be a trap.
+ * The menu as a visitor meets it, on a phone: the public header and list themselves
+ * (components/public-menu), so the preview cannot drift from /menu. Read-only — no tap
+ * handler, so no "+" badges and no way to order. Beside it, whatever is hidden, each with a
+ * one-tap Show.
  */
-function MenuPreview({ groups }: { groups: Group[] }) {
-  const live = groups
-    .map((g) => ({ ...g, items: g.items.filter((i) => i.is_on_menu) }))
-    .filter((g) => g.items.length > 0);
+function MenuPreview({
+  groups,
+  sections,
+  preview,
+}: {
+  groups: Group[];
+  sections: MenuSection[];
+  preview: { open: boolean; dateLabel: string | null };
+}) {
+  const [picked, setPicked] = useState(SHOW_ALL);
+  const visible: PublicMenuItem[] = groups.flatMap((g) =>
+    g.items
+      .filter((i) => i.is_on_menu)
+      .map((i) => ({
+        id: i.id,
+        item_type: i.item_type,
+        public_name: i.public_name,
+        public_description: i.public_description,
+        position: i.position,
+        section_name: g.section?.name ?? null,
+        section_position: g.section?.position ?? null,
+      })),
+  );
+  const publicGroups = groupPublicMenu(visible);
+  const hidden = groups.flatMap((g) => g.items.filter((i) => !i.is_on_menu));
+  const sectionName = (item: MenuItem) =>
+    sections.find((sec) => sec.id === item.menu_section_id)?.name ?? "Everything else";
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">
-        How <span className="font-mono">/menu</span> reads to a visitor. Off-menu items are
-        hidden here, as they are there. Nothing on this page places an order.
-      </p>
-
-      {/* Mirrors /menu's markup — same header, same single-column cards, same section
-          headings — so the preview IS the visitor's view (minus anything that orders). */}
-      <div className="rounded-xl border border-border bg-surface-sunken p-4">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 sm:gap-8">
-          <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
-            <Logo size={36} className="sm:hidden" />
-            <Logo size={56} className="hidden sm:block" />
-            <h2 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h2>
-            <p className="text-base text-muted-foreground sm:text-lg">Menu</p>
-          </header>
-
-          {live.length === 0 ? (
-            <EmptyPanel>Nothing on the menu just yet.</EmptyPanel>
+    <div className="grid items-start gap-8 min-[60rem]:grid-cols-[390px_minmax(0,1fr)]">
+      <div className="w-full max-w-[390px] rounded-[28px] border border-border bg-background px-5 pt-6 pb-8 shadow-lg">
+        <div className="flex flex-col gap-5">
+          <PublicMenuHeader dateLabel={preview.dateLabel} status={preview.open ? "open" : "closed"} />
+          {publicGroups.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
+              Nothing on the menu just yet.
+            </p>
           ) : (
-            <div className="flex flex-col gap-6 sm:gap-8">
-              {live.map((g) => (
-                <section key={g.section?.id ?? "unsectioned"} className="flex flex-col gap-2 sm:gap-3">
-                  {g.section && (
-                    <h3 className="font-display text-lg font-semibold tracking-snug text-heading sm:text-xl">
-                      {g.section.name}
-                    </h3>
-                  )}
-                  <ul className="flex flex-col gap-2 sm:gap-3">
-                    {g.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:gap-4 sm:px-6 sm:py-5"
-                      >
-                        <span className="flex min-w-0 flex-col gap-0.5 sm:gap-1">
-                          <span className="font-display text-base font-semibold tracking-snug text-heading sm:text-lg">
-                            {item.public_name}
-                          </span>
-                          {item.public_description && (
-                            <span className="text-sm leading-snug text-muted-foreground">
-                              {item.public_description}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+            <PublicMenuList groups={publicGroups} picked={picked} onPick={setPicked} />
           )}
         </div>
       </div>
+
+      <section className="flex flex-col gap-3">
+        <div className="flex min-h-8 items-center gap-3">
+          <h2 className="shrink-0 font-display text-lg font-semibold tracking-snug text-heading">
+            Hidden from the menu
+          </h2>
+          {hidden.length > 0 && (
+            <span className="shrink-0 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-xs font-medium text-[#9a3412]">
+              {hidden.length} item{hidden.length === 1 ? "" : "s"}
+            </span>
+          )}
+          <span aria-hidden className="h-px flex-1 bg-[var(--lavender-200)]" />
+        </div>
+        {hidden.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing is hidden.</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Visitors don&apos;t see these. Show one to put it back in its section.
+            </p>
+            <ul className="overflow-hidden rounded-xl border border-border bg-card">
+              {hidden.map((item, i) => (
+                <li
+                  key={item.id}
+                  className={cn(
+                    "flex items-center justify-between gap-4 px-4 py-3",
+                    i > 0 && "border-t border-rule-faint",
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[15px] font-semibold text-heading">
+                      {item.public_name}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+                      {sectionName(item)} ·
+                      <TypeTag type={item.item_type} />
+                    </span>
+                  </span>
+                  <ActionButton
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 rounded-full"
+                    onAction={() => updateMenuItem(item.id, { is_on_menu: true })}
+                  >
+                    <Eye />
+                    Show
+                  </ActionButton>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="text-sm text-muted-foreground">
+          The phone shows the public menu exactly as a visitor sees it. Nothing in the preview can
+          place an order.
+        </p>
+      </section>
     </div>
   );
 }
@@ -612,12 +673,13 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
   const [busy, setBusy] = useState(false);
 
   return (
-    <section className={cn(CONTAINER, "bg-surface-sunken")}>
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
-        <h2 className={CONTAINER_TITLE}>Sections</h2>
+    <section className="flex flex-col gap-2">
+      <div className="flex min-h-8 items-center gap-3">
+        <h2 className="eyebrow">Sections</h2>
+        <span aria-hidden className="h-px flex-1 bg-rule-faint" />
         <Button size="xs" variant="ghost" onClick={() => setAdding((v) => !v)}>
           <Plus />
-          New section
+          Add section
         </Button>
       </div>
 
@@ -660,21 +722,27 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
           No sections yet — every item sits in one ungrouped list.
         </p>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className="overflow-hidden rounded-lg border border-border bg-card">
           {sections.map((s, i) => (
-            <li key={s.id} className={cn(ROW, "flex items-center justify-between gap-2 py-1")}>
+            <li
+              key={s.id}
+              className={cn(
+                "flex min-h-10 items-center justify-between gap-2 pr-1.5 pl-3.5",
+                i > 0 && "border-t border-rule-faint",
+              )}
+            >
               {renamingId === s.id ? (
                 <RenameRow section={s} onDone={() => setRenamingId(null)} />
               ) : (
                 <>
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="truncate font-medium text-heading">{s.name}</span>
+                    <span className="truncate text-sm font-semibold text-heading">{s.name}</span>
                     {/* The count makes "I made a section and nothing happened" legible. */}
-                    <span className={cn(CONTAINER_META, "shrink-0")}>
-                      {items.filter((i) => i.menu_section_id === s.id).length} items
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                      {items.filter((i) => i.menu_section_id === s.id).length}
                     </span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-1">
+                  <span className="flex shrink-0 items-center [&_button]:size-[30px]">
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -682,7 +750,7 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
                       aria-label="Move section up"
                       onClick={() => run(() => moveMenuSection(s.id, -1), "Could not reorder.")}
                     >
-                      <ArrowUp />
+                      <ArrowUp className="size-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
@@ -691,10 +759,16 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
                       aria-label="Move section down"
                       onClick={() => run(() => moveMenuSection(s.id, 1), "Could not reorder.")}
                     >
-                      <ArrowDown />
+                      <ArrowDown className="size-3.5" />
                     </Button>
-                    <Button variant="ghost" size="xs" onClick={() => setRenamingId(s.id)}>
-                      Rename
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Rename ${s.name}`}
+                      title="Rename"
+                      onClick={() => setRenamingId(s.id)}
+                    >
+                      <Pencil className="size-3.5" />
                     </Button>
                     <ActionButton
                       variant="ghost"
@@ -708,7 +782,7 @@ function SectionManager({ sections, items }: { sections: MenuSection[]; items: M
                       }}
                       onAction={() => deleteMenuSection(s.id)}
                     >
-                      <Trash2 />
+                      <Trash2 className="size-3.5" />
                     </ActionButton>
                   </span>
                 </>
@@ -726,12 +800,12 @@ function RenameRow({ section, onDone }: { section: MenuSection; onDone: () => vo
   const [busy, setBusy] = useState(false);
 
   return (
-    <span className="flex flex-1 flex-wrap items-center gap-2">
+    <span className="flex flex-1 flex-wrap items-center gap-2 py-1">
       <Input
         value={name}
         maxLength={120}
         onChange={(e) => setName(e.target.value)}
-        className="h-9 w-48"
+        className="h-8 w-48"
         autoFocus
       />
       <Button
@@ -907,10 +981,10 @@ function AddPanel({
 }
 
 /**
- * A section: a framed box with a clear heading, holding its cards in a grid (2–3 across on a
- * wide screen, reflowing to fewer as space shrinks). The whole box is a drop target — it must
- * be droppable in its own right, or an EMPTY section could never receive a card — and it lights
- * up while a dragged card is over it, so it's obvious which section the card will land in.
+ * A section: a ruled heading over its tiles (4 across at full width, reflowing to fewer as space
+ * shrinks). The whole section is a drop target — it must be droppable in its own right, or an
+ * EMPTY section could never receive a card — and it tints while a dragged card is over it, so
+ * it's obvious which section the card will land in.
  */
 function GroupDropZone({
   id,
@@ -931,19 +1005,21 @@ function GroupDropZone({
     <section
       ref={setNodeRef}
       className={cn(
-        CONTAINER,
-        "transition-colors",
-        highlighted ? "border-primary bg-surface-selected" : "bg-surface-sunken",
+        "-m-2 flex flex-col gap-2.5 rounded-xl p-2 transition-colors",
+        highlighted && "bg-surface-selected",
       )}
     >
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className={CONTAINER_TITLE}>{label}</h2>
-        <span className={CONTAINER_META}>
+      <div className="flex min-h-8 items-center gap-3">
+        <h2 className="shrink-0 font-display text-[17px] font-semibold tracking-snug text-heading">
+          {label}
+        </h2>
+        <span aria-hidden className="h-px flex-1 bg-[var(--lavender-200)]" />
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {count} item{count === 1 ? "" : "s"}
         </span>
       </div>
       {count === 0 ? (
-        <p className={cn(ROW, "border-dashed bg-transparent text-center text-muted-foreground")}>
+        <p className="rounded-[10px] border border-dashed border-border px-3 py-2 text-center text-sm text-muted-foreground">
           Drag an item here.
         </p>
       ) : (
@@ -1034,22 +1110,25 @@ function ReadRow({
       }}
       className={cn(
         // select-none + no touch callout: a press-and-hold is a drag here, not a text selection.
-        "flex h-full cursor-grab items-start justify-between gap-2 rounded-lg border bg-card px-3 py-1.5 text-sm select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-        selected ? "border-primary bg-surface-selected" : "border-border hover:border-[var(--slate-300)]",
+        "flex h-full cursor-grab gap-2 rounded-[10px] border bg-card py-2.5 pr-2 pl-3.5 select-none [-webkit-touch-callout:none] active:cursor-grabbing focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+        selected
+          ? "border-primary bg-surface-selected ring-[3px] ring-ring/25"
+          : "border-border hover:border-[var(--slate-300)]",
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="font-medium leading-snug text-heading">{item.public_name}</span>
-        {!item.is_on_menu && (
-          <div>
-            <Badge tone="bag-finished">Off menu</Badge>
-          </div>
-        )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[15px] leading-snug font-semibold text-heading">{item.public_name}</span>
+          {!item.is_on_menu && <Badge tone="bag-finished">Off menu</Badge>}
+        </span>
         {item.public_description && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{item.public_description}</p>
+          <p className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
+            {item.public_description}
+          </p>
         )}
+        <TypeTag type={item.item_type} />
       </div>
-      <div className="flex shrink-0 cursor-default items-center">
+      <div className="flex shrink-0 cursor-default flex-col [&_button]:size-[30px]">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -1117,11 +1196,12 @@ function ItemEditor({
   return (
     <EditPanel
       title="Editing"
-      description="Changes save when you press Save."
+      description={<span className="text-[13px]">Changes save when you press Save.</span>}
       onCancel={onDone}
       onSave={save}
       saving={busy}
       saveDisabled={name.trim() === ""}
+      className="gap-3.5 px-5 py-[18px]"
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`name-${item.id}`}>Menu name</Label>
@@ -1144,13 +1224,6 @@ function ItemEditor({
           className="min-h-20"
         />
       </div>
-
-      <SectionField
-        id={`section-${item.id}`}
-        value={section}
-        onChange={setSection}
-        sections={sections}
-      />
 
       {/* Relink is constrained to the same item_type; the DB CHECK enforces it too. */}
       <div className="flex flex-col gap-1.5">
@@ -1177,17 +1250,27 @@ function ItemEditor({
         </Select>
       </div>
 
+      <SectionField
+        id={`section-${item.id}`}
+        value={section}
+        onChange={setSection}
+        sections={sections}
+      />
+
       <div className="flex min-h-11 items-center justify-between gap-4 rounded-lg border border-border bg-card px-3 py-2">
         <Label>On the menu</Label>
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant={onMenu ? "default" : "outline"}
           aria-pressed={onMenu}
           onClick={() => setOnMenu((v) => !v)}
+          className={cn(
+            "inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors",
+            onMenu ? "bg-success-soft text-success" : "bg-bag-finished-soft text-bag-finished",
+          )}
         >
+          <Eye aria-hidden className="size-3.5" />
           {onMenu ? "Showing" : "Hidden"}
-        </Button>
+        </button>
       </div>
     </EditPanel>
   );
@@ -1226,26 +1309,26 @@ function LinkedSource({ item }: { item: MenuItem }) {
   }, [item.item_type, sourceId]);
 
   return (
-    <section className={cn(CONTAINER, "bg-card")}>
-      <h2 className={cn(CONTAINER_TITLE, "flex min-h-8 items-center")}>
-        Linked {view?.kind ?? TYPE_LABEL[item.item_type].toLowerCase()}
-      </h2>
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4">
       {missing ? (
-        <p className="text-sm text-muted-foreground">The linked item can&apos;t be found.</p>
+        <>
+          <span className="eyebrow">Linked {TYPE_LABEL[item.item_type].toLowerCase()}</span>
+          <p className="text-sm text-muted-foreground">The linked item can&apos;t be found.</p>
+        </>
       ) : !view ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <>
+          <span className="eyebrow">Linked {TYPE_LABEL[item.item_type].toLowerCase()}</span>
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </>
       ) : (
         <>
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm font-semibold text-heading">
-                {view.name}
-              </span>
-              {view.lines.map((l, i) => (
-                <span key={i} className="text-sm text-muted-foreground">
-                  {l}
-                </span>
-              ))}
+              <span className="eyebrow">Linked {view.kind}</span>
+              <span className="text-[15px] font-semibold text-heading">{view.name}</span>
+              {view.lines.length > 0 && (
+                <span className="text-[13px] text-muted-foreground">{view.lines.join(" · ")}</span>
+              )}
             </div>
             <Button asChild size="sm" variant="outline" className="shrink-0">
               <Link href={view.href}>
@@ -1255,16 +1338,14 @@ function LinkedSource({ item }: { item: MenuItem }) {
             </Button>
           </div>
           {view.list && view.list.length > 0 && (
-            <dl className="flex flex-col gap-1">
+            <dl className="flex flex-col">
               {view.list.map((row, i) => (
                 <div
                   key={i}
-                  className="flex items-baseline justify-between gap-4 border-b border-dotted border-border pb-1 last:border-0"
+                  className="flex items-baseline justify-between gap-4 border-t border-rule-faint py-1.5"
                 >
                   <dt className="text-sm text-heading">{row.name}</dt>
-                  <dd className="shrink-0 text-sm tabular-nums text-muted-foreground">
-                    {row.amount ?? "—"}
-                  </dd>
+                  <dd className="shrink-0 font-mono text-sm text-body">{row.amount ?? "—"}</dd>
                 </div>
               ))}
             </dl>

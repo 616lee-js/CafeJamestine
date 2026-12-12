@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import { coffeeStatus } from "@/lib/compute";
+import { formatMenuDate } from "@/lib/format";
 import type { BagStatus, MenuItem, MenuSection } from "@/lib/db-types";
 import { MenuBuilder, type SourceOption } from "./menu-builder";
 
@@ -31,6 +32,8 @@ export default async function AdminMenuPage() {
     { data: coffeeRows },
     { data: recipeRows },
     { data: inventoryRows },
+    { data: orderingOpen },
+    { data: sessionDate },
   ] = await Promise.all([
       supabase
         .from("menu_items")
@@ -50,7 +53,13 @@ export default async function AdminMenuPage() {
         .from("inventory_items")
         .select("id, name, in_stock, inventory_types(name), inventory_brands(name)")
         .order("name"),
+      // The preview shows the menu's header as visitors see it right now: the session date
+      // while one is taking orders, otherwise "Not currently taking orders."
+      supabase.rpc("ordering_open"),
+      supabase.rpc("active_cafe_session_date"),
     ]);
+  const open = orderingOpen === true;
+  const dateLabel = open && typeof sessionDate === "string" ? formatMenuDate(sessionDate) : null;
 
   const items = (itemRows ?? []) as MenuItem[];
   const sections = (sectionRows ?? []) as MenuSection[];
@@ -87,6 +96,7 @@ export default async function AdminMenuPage() {
       coffees={coffees}
       specialties={specialties}
       inventory={inventory}
+      preview={{ open, dateLabel }}
     />
   );
 }
