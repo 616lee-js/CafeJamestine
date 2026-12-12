@@ -38,7 +38,6 @@ const TONES = {
   "session-complete": "bg-session-complete-soft text-session-complete",
   "phase-plan": "bg-phase-plan-soft text-phase-plan",
   "phase-brew": "bg-phase-brew-soft text-phase-brew",
-  "phase-post": "bg-phase-post-soft text-phase-post",
   "phase-taste": "bg-phase-taste-soft text-phase-taste",
 } as const
 

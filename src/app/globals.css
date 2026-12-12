@@ -54,15 +54,16 @@
   --slate-500: #6f6b80;
   --slate-700: #413d52;
 
-  /* Coffee lifecycle — the session phase stepper and nothing else. */
-  --phase-plan: #4e7c4a;
-  --phase-plan-soft: #e8f0e7;
-  --phase-brew: #a8323c;
-  --phase-brew-soft: #f8e8e9;
-  --phase-post: #d19a2e;
-  --phase-post-soft: #fbf2de;
-  --phase-taste: #6f4e37;
-  --phase-taste-soft: #f0eae5;
+  /* Session phases — a lavender → indigo ramp, used for session phases and nothing else. */
+  --phase-plan: var(--lavender-600);
+  --phase-plan-soft: var(--lavender-50);
+  --phase-brew: var(--indigo-500);
+  --phase-brew-soft: var(--indigo-50);
+  --phase-taste: var(--indigo-600);
+  --phase-taste-soft: var(--indigo-100);
+
+  /* Divider between rows inside one bordered surface. */
+  --rule-faint: #ece9f2;
 
   /* Semantic hues */
   --danger: oklch(0.577 0.245 27.325);
@@ -206,8 +207,8 @@
   --text-lg--line-height: 1.625rem;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.375rem;
-  --text-2xl--line-height: 1.75rem;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 2rem;
   --text-3xl: 1.5rem;
   --text-3xl--line-height: 1.875rem;
   --text-4xl: 1.75rem;
@@ -222,8 +223,8 @@
   --text-brew-step--line-height: 1.25rem;
   --text-brew-time: 1.25rem;
   --text-brew-time--line-height: 1;
-  --text-brew-title: 1.5rem;
-  --text-brew-title--line-height: 1.2;
+  --text-brew-title: 1.75rem;
+  --text-brew-title--line-height: 1.15;
   --text-brew-value: 2rem;
   --text-brew-value--line-height: 1.1;
 
@@ -265,6 +266,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-rule-faint: var(--rule-faint);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
@@ -306,8 +308,6 @@
   --color-phase-plan-soft: var(--phase-plan-soft);
   --color-phase-brew: var(--phase-brew);
   --color-phase-brew-soft: var(--phase-brew-soft);
-  --color-phase-post: var(--phase-post);
-  --color-phase-post-soft: var(--phase-post-soft);
   --color-phase-taste: var(--phase-taste);
   --color-phase-taste-soft: var(--phase-taste-soft);
 
