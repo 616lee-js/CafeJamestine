@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import type { RecipeStep, Session } from "@/lib/db-types";
 import { secondsToMMSS } from "@/lib/format";
-import { BrewStep } from "@/components/brew-step";
+import { BrewStep, BrewStepLabels } from "@/components/brew-step";
 import { CompleteButton } from "./complete-button";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,6 @@ export const dynamic = "force-dynamic";
 type Joined = Session & {
   coffee_bags: { coffees: { name: string | null } | null } | null;
   recipes: { name: string | null } | null;
-  brew_methods: { name: string | null } | null;
 };
 
 // Full-screen brew reference, read from an eye-level mount at 1–2 feet. Read-only: no
@@ -31,7 +30,7 @@ export default async function BrewPage({
 
   const { data } = await supabase
     .from("sessions")
-    .select("*, coffee_bags(coffees(name)), recipes(name), brew_methods(name)")
+    .select("*, coffee_bags(coffees(name)), recipes(name)")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -48,10 +47,6 @@ export default async function BrewPage({
     redirect(`/sessions/${id}?phase=make`);
   }
 
-  const { data: grinder } = session.grinder_id
-    ? await supabase.from("equipment").select("name").eq("id", session.grinder_id).maybeSingle()
-    : { data: null };
-
   const { data: stepRows } = await supabase
     .from("recipe_steps")
     .select("*")
@@ -62,7 +57,6 @@ export default async function BrewPage({
 
   const title =
     session.coffee_bags?.coffees?.name ?? session.recipes?.name ?? "Session";
-  const subtitle = [session.brew_methods?.name, grinder?.name].filter(Boolean).join(" · ");
 
   // The pour-steps view: read from a mount mid-pour, so it carries only what is needed while
   // pouring — the steps. Dose, water, temperature and grind belong to the Plan phase, not here.
@@ -71,53 +65,43 @@ export default async function BrewPage({
   // recipe longer than the screen scrolls its steps rather than squeezing them.
   return (
     <div className="-mt-6 -mb-12 flex h-[calc(100dvh-var(--topbar-height))] flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center justify-between border-b border-border px-6 py-2">
-        <Link
-          href={`/sessions/${id}`}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-heading"
-        >
-          <ArrowLeft className="size-4" />
-          Back to Plan
-        </Link>
-        <span className="flex items-center gap-2">
-          <span aria-hidden className="size-2 rounded-full bg-phase-brew" />
-          <span className="text-xs font-semibold uppercase tracking-wide text-phase-brew">
-            Brew
-          </span>
-        </span>
-      </header>
-
       {/* A div, not <main>: the app shell already provides the page's one <main>. */}
-      <div className="mx-auto flex w-full min-h-0 max-w-[var(--brew-measure)] flex-1 flex-col gap-3 overflow-y-auto px-6 py-3">
-        {/* Title and method share one baseline row. */}
-        <div className="flex shrink-0 flex-wrap items-baseline gap-x-3">
-          <h1 className="font-display text-brew-title font-semibold tracking-tight text-heading">
+      <div className="mx-auto flex w-full min-h-0 max-w-[var(--brew-measure)] flex-1 flex-col gap-4 overflow-y-auto px-8 pt-3.5">
+        <div className="grid min-h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+          <Link
+            href={`/sessions/${id}`}
+            className="flex min-h-11 items-center gap-1.5 justify-self-start text-sm font-medium text-muted-foreground hover:text-heading"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Plan
+          </Link>
+          <h1 className="text-center font-display text-brew-title font-semibold tracking-tight text-heading">
             {title}
           </h1>
-          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          <span className="inline-flex items-center gap-[7px] justify-self-end rounded-full bg-phase-brew-soft px-3 py-[5px] text-xs font-semibold uppercase tracking-wide text-phase-brew">
+            <span aria-hidden className="size-[7px] rounded-full bg-phase-brew" />
+            Brew
+          </span>
         </div>
 
-        <span className="shrink-0 text-brew-label font-semibold uppercase tracking-wide text-muted-foreground">
-          Pour steps
-        </span>
         {steps.length === 0 ? (
           <p className="text-brew-step text-muted-foreground">No steps recorded.</p>
         ) : (
-          <ol className="grid shrink-0 gap-1">
-            {steps.map((s) => (
-              <BrewStep
-                key={s.id}
-                time={secondsToMMSS(s.timestamp_seconds) || "—"}
-                description={s.description}
-                amounts={[
-                  s.target_weight_grams != null ? `${s.target_weight_grams} g` : null,
-                  s.flow_rate_ml_s != null ? `${s.flow_rate_ml_s} ml/s` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              />
-            ))}
-          </ol>
+          <div className="flex shrink-0 flex-col">
+            <BrewStepLabels />
+            <ol className="flex flex-col gap-0.5">
+              {steps.map((s, i) => (
+                <BrewStep
+                  key={s.id}
+                  className={i % 2 === 1 ? "bg-surface-sunken" : undefined}
+                  time={secondsToMMSS(s.timestamp_seconds) || null}
+                  description={s.description}
+                  weight={s.target_weight_grams != null ? `${s.target_weight_grams} g` : null}
+                  flow={s.flow_rate_ml_s != null ? `${s.flow_rate_ml_s} ml/s` : null}
+                />
+              ))}
+            </ol>
+          </div>
         )}
       </div>
 

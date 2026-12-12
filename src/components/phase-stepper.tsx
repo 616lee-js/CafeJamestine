@@ -4,9 +4,8 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// The session's phase ramp, drawn from the owner's espresso cups — coloured on the
-// lifecycle of coffee (green growth → red cherries → yellow dried → brown roast).
-// This ramp belongs to the stepper and its phase badges. Nothing else uses it.
+// The session's phase ramp: lavender → indigo, from the app's own two hues (Plan lavender,
+// Brew/Make indigo-500, Feedback indigo-600). Used for session phases and nothing else.
 export type PhaseKey = "plan" | "brew" | "make" | "feedback";
 
 const RAMP: Record<PhaseKey, { label: string; color: string; soft: string }> = {

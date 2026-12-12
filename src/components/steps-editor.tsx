@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 const num = (s: string): number | null => {
   if (s.trim() === "") return null;
@@ -102,28 +103,37 @@ export function StepsEditor({
         {steps.length === 0 ? (
           <p className="text-sm text-muted-foreground">None.</p>
         ) : brewed ? (
-          // Brewed-coffee steps render as a structured table.
-          <div className="overflow-x-auto rounded-lg border border-border bg-card">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left">
-                  <th className="eyebrow px-3 py-2">Time</th>
-                  <th className="eyebrow px-3 py-2">Description</th>
-                  <th className="eyebrow px-3 py-2">Total weight</th>
-                  <th className="eyebrow px-3 py-2">Flow rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {steps.map((s) => (
-                  <tr key={s.id} className="border-b border-border last:border-0">
-                    <td className="px-3 py-2 tabular-nums">{secondsToMMSS(s.timestamp_seconds) || "—"}</td>
-                    <td className="px-3 py-2">{s.description || "—"}</td>
-                    <td className="px-3 py-2 tabular-nums">{s.target_weight_grams != null ? `${s.target_weight_grams} g` : "—"}</td>
-                    <td className="px-3 py-2 tabular-nums">{s.flow_rate_ml_s != null ? `${s.flow_rate_ml_s} ml/s` : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          // Brewed-coffee steps: brew mode's row layout at 16px — column labels over unbordered
+          // rows, alternate rows faintly tinted. An empty value leaves its cell empty.
+          <div className="flex flex-col">
+            <div className="grid grid-cols-[64px_minmax(0,1fr)_80px_88px] gap-5 px-4 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <span>Time</span>
+              <span>Step</span>
+              <span className="text-right">Weight</span>
+              <span className="text-right">Flow</span>
+            </div>
+            <ol className="flex flex-col gap-0.5">
+              {steps.map((s, i) => (
+                <li
+                  key={s.id}
+                  className={cn(
+                    "grid min-h-10 grid-cols-[64px_minmax(0,1fr)_80px_88px] items-center gap-5 rounded-lg px-4",
+                    i % 2 === 1 && "bg-surface-sunken",
+                  )}
+                >
+                  <span className="font-mono text-base text-primary">
+                    {secondsToMMSS(s.timestamp_seconds)}
+                  </span>
+                  <span className="text-base leading-snug text-heading">{s.description}</span>
+                  <span className="text-right font-mono text-base text-body">
+                    {s.target_weight_grams != null ? `${s.target_weight_grams} g` : null}
+                  </span>
+                  <span className="text-right font-mono text-sm text-muted-foreground">
+                    {s.flow_rate_ml_s != null ? `${s.flow_rate_ml_s} ml/s` : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           // Specialty prose steps render as an ordered list. The Make phase reads it at
@@ -142,7 +152,7 @@ export function StepsEditor({
                 <span
                   className={
                     big
-                      ? "font-display text-xl font-semibold tabular-nums text-phase-brew"
+                      ? "font-display text-xl font-semibold tabular-nums text-primary"
                       : "mr-2 font-display text-base font-semibold"
                   }
                 >
