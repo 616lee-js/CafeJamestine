@@ -5,13 +5,11 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Copy, Pencil, Play, Trash2 } from "lucide-react";
 import type {
   BrewMethod,
-  CoffeeBagStatusEvent,
   Session,
   TastingCategory,
   WaterAnchor,
 } from "@/lib/db-types";
 import { GRINDER_CATEGORIES, BREWER_CATEGORIES } from "@/lib/equipment";
-import { daysRested } from "@/lib/compute";
 import { secondsToMMSS } from "@/lib/format";
 import { useAutosave } from "@/lib/use-autosave";
 import {
@@ -22,7 +20,6 @@ import {
   DateField,
   SwitchField,
   TextareaField,
-  ViewRow,
 } from "@/components/fields";
 import { StepsEditor } from "@/components/steps-editor";
 import { IngredientsEditor } from "@/components/ingredients-editor";
@@ -30,6 +27,8 @@ import { TastingEditor } from "@/components/tasting-editor";
 import { ActionButton } from "@/components/action-button";
 import { EditPanel } from "@/components/edit-panel";
 import { PageHeader } from "@/components/page-header";
+import { SectionHeading } from "@/components/section-heading";
+import { SpecItem, SpecSheet } from "@/components/spec-sheet";
 import { PhaseStepper, type PhaseKey, type PhaseStep } from "@/components/phase-stepper";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,8 +52,6 @@ type Phase = "plan" | "make" | "feedback";
 export function SessionDetail({
   session,
   coffeeName,
-  roastDate,
-  bagEvents,
   brewMethods,
   equipment,
   categories,
@@ -63,8 +60,6 @@ export function SessionDetail({
 }: {
   session: Session;
   coffeeName: string | null;
-  roastDate: string | null;
-  bagEvents: Pick<CoffeeBagStatusEvent, "status" | "changed_at">[];
   brewMethods: BrewMethod[];
   equipment: EquipOpt[];
   categories: TastingCategory[];
@@ -93,10 +88,6 @@ export function SessionDetail({
   const family = brewMethods.find((m) => m.id === methodId)?.behavior_family;
   const bloomLabel = family === "espresso" ? "Preinfusion" : family === "filter" ? "Bloom" : "Bloom / Preinfusion";
 
-  const restedNow = complete
-    ? session.days_rested_snapshot
-    : daysRested(roastDate, bagEvents);
-
   function pickMethod(v: string) {
     const id = v === NONE ? null : v;
     setMethodId(id);
@@ -123,11 +114,9 @@ export function SessionDetail({
   // ---- Plan: recipe read-first + explicit Edit (review gate before brewing) ----
   const planSection = (
     <section className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
-          Recipe
-        </h2>
-        {canEdit &&
+      <SectionHeading
+        action={
+          canEdit &&
           (editingInstance ? (
             <Button size="sm" variant="outline" onClick={() => setEditingInstance(false)}>Done editing</Button>
           ) : (
@@ -135,8 +124,11 @@ export function SessionDetail({
               <Pencil />
               Edit
             </Button>
-          ))}
-      </div>
+          ))
+        }
+      >
+        Recipe
+      </SectionHeading>
 
       {canEdit && editingInstance ? (
         <div className="flex flex-col gap-5">
@@ -186,24 +178,24 @@ export function SessionDetail({
       ) : (
         <div className="flex flex-col gap-5">
           {brewed && (
-            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-4">
-              <ViewRow label="Method" value={methodName(session.brew_method_id)} />
-              <ViewRow label="Brewer" value={equipName(session.brewer_device_id)} />
-              <ViewRow label="Grinder" value={equipName(session.grinder_id)} />
-              <ViewRow label="Grind" value={session.grind_setting} />
-              <ViewRow label="Dose (g)" value={session.dose_grams ?? undefined} />
-              <ViewRow label="Water (g)" value={session.water_grams ?? undefined} />
-              <ViewRow label="Measured by" value={session.water_anchor} />
-              <ViewRow label="Temperature (°C)" value={session.water_temp_celsius ?? undefined} />
-              <ViewRow label="Bloom water (g)" value={session.bloom_grams ?? undefined} />
-              <ViewRow label="Bloom time (m:ss)" value={session.bloom_seconds != null ? secondsToMMSS(session.bloom_seconds) : undefined} />
-              {session.is_iced && <ViewRow label="Ice (g)" value={session.ice_grams ?? "iced"} />}
-            </div>
+            <SpecSheet>
+              <SpecItem label="Method" value={methodName(session.brew_method_id)} />
+              <SpecItem label="Brewer" value={equipName(session.brewer_device_id)} />
+              <SpecItem label="Grinder" value={equipName(session.grinder_id)} />
+              <SpecItem label="Grind" value={session.grind_setting} mono />
+              <SpecItem label="Dose (g)" value={session.dose_grams} mono />
+              <SpecItem label="Water (g)" value={session.water_grams} mono />
+              <SpecItem label="Measured by" value={session.water_anchor} />
+              <SpecItem label="Temperature (°C)" value={session.water_temp_celsius} mono />
+              <SpecItem label="Bloom water (g)" value={session.bloom_grams} mono />
+              <SpecItem label="Bloom time (m:ss)" value={session.bloom_seconds != null ? secondsToMMSS(session.bloom_seconds) : null} mono />
+              {session.is_iced && <SpecItem label="Ice (g)" value={session.ice_grams ?? "iced"} mono />}
+            </SpecSheet>
           )}
           {!brewed && <IngredientsEditor parentField="session_id" parentId={session.id} readOnly />}
           <div className="flex flex-col gap-3">
-            <h3 className="font-display text-lg font-semibold tracking-snug text-heading">Steps</h3>
-            <StepsEditor parentField="session_id" parentId={session.id} mode={session.recipe_type} readOnly />
+            <SectionHeading>Steps</SectionHeading>
+            <StepsEditor parentField="session_id" parentId={session.id} mode={session.recipe_type} readOnly hideHeading />
           </div>
         </div>
       )}
@@ -264,26 +256,31 @@ export function SessionDetail({
   // ---- Feedback: post-brew time + notes, tasting, next-time; then Mark complete ----
   const feedbackSection = (
     <section className={complete ? "flex flex-col gap-5 border-t border-border pt-4" : "flex flex-col gap-5"}>
-      <h2 className="font-display text-lg font-semibold tracking-snug text-heading">Feedback</h2>
-
       {/* What used to be the Post-brew phase: how the brew went, before how it tasted. */}
-      {brewed &&
-        (canEdit ? (
-          <EditPanel>
-          <div className="grid gap-4 sm:grid-cols-2 min-[60rem]:grid-cols-3">
-            <MmssField label="Total brew time (m:ss)" defaultSeconds={session.post_brew_total_time} onCommit={(v) => save({ post_brew_total_time: v })} />
-            <div className="sm:col-span-2 min-[60rem]:col-span-3">
-              <TextareaField label="Post-brew notes" defaultValue={session.post_brew_notes} onCommit={(v) => save({ post_brew_notes: v })} />
-            </div>
-          </div>
-          </EditPanel>
-        ) : (
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            <ViewRow label="Total brew time" value={session.post_brew_total_time != null ? secondsToMMSS(session.post_brew_total_time) : undefined} />
-            <ViewRow label="Post-brew notes" value={session.post_brew_notes} prose />
-          </div>
-        ))}
+      {brewed && (
+        <div className="flex flex-col gap-3">
+          <SectionHeading>How it brewed</SectionHeading>
+          {canEdit ? (
+            <EditPanel>
+              <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+                <MmssField label="Total brew time (m:ss)" defaultSeconds={session.post_brew_total_time} onCommit={(v) => save({ post_brew_total_time: v })} />
+                <TextareaField label="Post-brew notes" defaultValue={session.post_brew_notes} onCommit={(v) => save({ post_brew_notes: v })} />
+              </div>
+            </EditPanel>
+          ) : (
+            <SpecSheet>
+              <SpecItem label="Total brew time" value={session.post_brew_total_time != null ? secondsToMMSS(session.post_brew_total_time) : null} mono />
+              <SpecItem label="Post-brew notes" value={session.post_brew_notes} prose />
+            </SpecSheet>
+          )}
+        </div>
+      )}
 
+      <div className="flex flex-col gap-3">
+        <SectionHeading>How it tasted</SectionHeading>
+        <p className="text-sm text-muted-foreground">
+          Each category is 1–5 prominence on its spectrum, not enjoyment.
+        </p>
       <TastingEditor
         sessionId={session.id}
         categories={categories}
@@ -296,10 +293,13 @@ export function SessionDetail({
               onCommit={(v) => save({ next_time_notes: v })}
             />
           ) : (
-            <ViewRow label="Next-time adjustments" value={session.next_time_notes} prose />
+            <SpecSheet columns={3}>
+              <SpecItem label="Next-time adjustments" value={session.next_time_notes} prose />
+            </SpecSheet>
           )
         }
       />
+      </div>
 
       {!complete && (
         <div className="border-t border-border pt-6">
@@ -345,15 +345,9 @@ export function SessionDetail({
         <PageHeader
           title={title}
           description={
-            [
-              brewed && roastDate ? `roasted ${roastDate}` : null,
-              restedNow != null ? `${restedNow} days rested` : null,
-              complete && session.brewed_at
-                ? `completed ${new Date(session.brewed_at).toLocaleDateString()}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ") || undefined
+            complete && session.brewed_at
+              ? `completed ${new Date(session.brewed_at).toLocaleDateString()}`
+              : undefined
           }
           action={
           <>

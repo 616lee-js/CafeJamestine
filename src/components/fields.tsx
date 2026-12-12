@@ -166,17 +166,38 @@ export function RatingField({
   onCommit: (v: number | null) => void;
   hint?: string;
 }) {
-  const [v, setV] = useState(defaultValue == null ? "" : String(defaultValue));
   return (
     <Field label={label} hint={hint ?? "Standalone, whole numbers 0–10"}>
+      <OverallRatingInput defaultValue={defaultValue} onCommit={onCommit} />
+    </Field>
+  );
+}
+
+/**
+ * The bare overall-enjoyment input: an integer 0–10 followed by a mono "/ 10". Commits on blur;
+ * anything else is rounded and clamped into range, and an empty box commits null.
+ */
+export function OverallRatingInput({
+  id,
+  defaultValue,
+  onCommit,
+}: {
+  id?: string;
+  defaultValue: number | null;
+  onCommit: (v: number | null) => void;
+}) {
+  const [v, setV] = useState(defaultValue == null ? "" : String(defaultValue));
+  return (
+    <span className="inline-flex items-center gap-2">
       <Input
+        id={id}
         type="number"
         inputMode="numeric"
         min={0}
         max={10}
         step={1}
         value={v}
-        placeholder="e.g. 8"
+        placeholder="—"
         onChange={(e) => setV(e.target.value)}
         onBlur={() => {
           if (v.trim() === "") {
@@ -192,9 +213,10 @@ export function RatingField({
           setV(String(clamped));
           onCommit(clamped);
         }}
-        className="h-11 w-28"
+        className="h-11 w-16 text-right font-mono"
       />
-    </Field>
+      <span className="font-mono text-sm text-muted-foreground">/ 10</span>
+    </span>
   );
 }
 

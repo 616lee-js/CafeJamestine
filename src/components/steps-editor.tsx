@@ -25,6 +25,7 @@ export function StepsEditor({
   mode,
   readOnly = false,
   size = "default",
+  hideHeading = false,
 }: {
   parentField: "recipe_id" | "session_id";
   parentId: string;
@@ -32,6 +33,8 @@ export function StepsEditor({
   readOnly?: boolean;
   /** "brew" renders the read view at doing-distance scale (the Make phase). */
   size?: "default" | "brew";
+  /** Read view only: the caller draws its own "Steps" heading. */
+  hideHeading?: boolean;
 }) {
   const [steps, setSteps] = useState<RecipeStep[]>([]);
 
@@ -99,7 +102,9 @@ export function StepsEditor({
     const big = size === "brew";
     return (
       <div className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">Steps</h2>
+        {!hideHeading && (
+          <h2 className="font-display text-lg font-semibold tracking-snug text-heading">Steps</h2>
+        )}
         {steps.length === 0 ? (
           <p className="text-sm text-muted-foreground">None.</p>
         ) : brewed ? (

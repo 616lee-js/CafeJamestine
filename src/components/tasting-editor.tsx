@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { TastingCategory } from "@/lib/db-types";
-import { RatingField } from "@/components/fields";
+import { OverallRatingInput } from "@/components/fields";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { EditPanel } from "@/components/edit-panel";
+import { cn } from "@/lib/utils";
 
 type EntryState = { id?: string; rating: number | null; notes: string };
 
@@ -27,6 +28,10 @@ export function TastingEditor({
   const [tastingId, setTastingId] = useState<string | null>(null);
   const [overall, setOverall] = useState<number | null>(null);
   const [entries, setEntries] = useState<Record<string, EntryState>>({});
+  // The inputs below take their starting value once, on mount, so they wait for the load:
+  // mounted early they would start empty, and a blur would then save that emptiness over the
+  // stored notes and score.
+  const [loaded, setLoaded] = useState(false);
   const tastingPromise = useRef<Promise<string> | null>(null);
 
   useEffect(() => {
@@ -37,7 +42,10 @@ export function TastingEditor({
         .select("id, overall_rating")
         .eq("session_id", sessionId)
         .maybeSingle();
-      if (!t) return;
+      if (!t) {
+        setLoaded(true);
+        return;
+      }
       const { data: es } = await supabase
         .from("tasting_entries")
         .select("id, category_id, rating, notes")
@@ -49,6 +57,7 @@ export function TastingEditor({
       setTastingId(t.id);
       setOverall((t as { overall_rating: number | null }).overall_rating);
       setEntries(map);
+      setLoaded(true);
     })();
   }, [sessionId]);
 
@@ -108,48 +117,41 @@ export function TastingEditor({
     }
   }
 
+  // Categories on the left, the forward-looking note on the right.
   return (
-    <div className="grid items-start gap-4 min-[60rem]:grid-cols-[20rem_1fr]">
-      {/* The forward-looking note. Editable: the shared lavender EditPanel (it autosaves, so
-          no header); read-only: a plain card. */}
-      {readOnly ? (
-        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-          {nextTimeField}
-        </div>
-      ) : (
-        <EditPanel>{nextTimeField}</EditPanel>
-      )}
-
+    <div className="grid items-start gap-5 min-[60rem]:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
-          Per-category 1–5 describes prominence on each parameter&apos;s spectrum — not
-          enjoyment.
-        </p>
-
-        {categories.map((c) => {
-          const e = entries[c.id] ?? { rating: null, notes: "" };
-          return (
-            <div
-              key={c.id}
-              className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-heading">{c.display}</span>
-                <RatingControl
-                  value={e.rating}
-                  readOnly={readOnly}
-                  onChange={(r) => writeEntry(c.id, { rating: r })}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">{c.guidance}</p>
-              {readOnly ? (
-                e.notes ? <p className="whitespace-pre-wrap text-sm">{e.notes}</p> : null
-              ) : (
-                <NotesInput initial={e.notes} onCommit={(n) => writeEntry(c.id, { notes: n })} />
-              )}
-            </div>
-          );
-        })}
+        {loaded && (
+          <ul className="rounded-xl border border-border bg-card">
+            {categories.map((c, i) => {
+              const e = entries[c.id] ?? { rating: null, notes: "" };
+              return (
+                <li
+                  key={c.id}
+                  className={cn("flex flex-col gap-1.5 px-4 py-3", i > 0 && "border-t border-rule-faint")}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-[15px] font-semibold text-heading">{c.display}</span>
+                      <span className="text-[13px] text-muted-foreground">{c.guidance}</span>
+                    </div>
+                    <RatingControl
+                      label={c.display}
+                      value={e.rating}
+                      readOnly={readOnly}
+                      onChange={(r) => writeEntry(c.id, { rating: r })}
+                    />
+                  </div>
+                  {readOnly ? (
+                    e.notes ? <p className="whitespace-pre-wrap text-sm">{e.notes}</p> : null
+                  ) : (
+                    <NotesInput initial={e.notes} onCommit={(n) => writeEntry(c.id, { notes: n })} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">SCA flavor wheel (reference)</summary>
@@ -161,48 +163,66 @@ export function TastingEditor({
 
         {/* Overall enjoyment closes the categories: one score, set directly, after the
             per-category read. */}
-        <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4">
-          {readOnly ? (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-heading">Overall enjoyment</span>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {overall != null ? `${overall}/10` : "—"}
-              </span>
+        {loaded && (
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3.5">
+            <div className="flex min-w-0 flex-col">
+              <label htmlFor="overall-enjoyment" className="text-[15px] font-semibold text-heading">
+                Overall enjoyment
+              </label>
+              <span className="text-[13px] text-muted-foreground">Standalone, whole numbers 0–10</span>
             </div>
-          ) : (
-            <RatingField
-              label="Overall enjoyment"
-              defaultValue={overall}
-              onCommit={saveOverall}
-            />
-          )}
-        </div>
+            {readOnly ? (
+              <span className="font-mono text-sm text-heading">
+                {overall != null ? `${overall} / 10` : "—"}
+              </span>
+            ) : (
+              <OverallRatingInput id="overall-enjoyment" defaultValue={overall} onCommit={saveOverall} />
+            )}
+          </div>
+        )}
       </div>
+
+      {/* The forward-looking note. Editable: the shared lavender EditPanel (it autosaves, so
+          no header); read-only: a plain card. */}
+      {readOnly ? (
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+          {nextTimeField}
+        </div>
+      ) : (
+        <EditPanel>{nextTimeField}</EditPanel>
+      )}
     </div>
   );
 }
 
 function RatingControl({
+  label,
   value,
   onChange,
   readOnly,
 }: {
+  label: string;
   value: number | null;
   onChange: (r: number | null) => void;
   readOnly: boolean;
 }) {
   if (readOnly) {
-    return <span className="text-sm text-muted-foreground">{value != null ? `${value}/5` : "—"}</span>;
+    return (
+      <span className="shrink-0 font-mono text-sm text-muted-foreground">
+        {value != null ? `${value} / 5` : "—"}
+      </span>
+    );
   }
   return (
-    <div className="flex gap-1">
+    <div role="group" aria-label={`${label}, 1–5`} className="flex shrink-0 gap-1">
       {[1, 2, 3, 4, 5].map((n) => (
         <Button
           key={n}
           type="button"
           size="icon"
           variant={value === n ? "default" : "outline"}
-          className="size-8"
+          aria-pressed={value === n}
+          className="size-9 rounded-lg font-mono text-sm"
           onClick={() => onChange(value === n ? null : n)}
         >
           {n}
