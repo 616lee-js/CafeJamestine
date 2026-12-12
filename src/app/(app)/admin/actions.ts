@@ -188,7 +188,8 @@ export async function createHomeCafeSession(name: string | null, scheduledAt: st
     status: "planned",
   });
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
+  revalidatePath("/admin/cafe/sessions");
 }
 
 export async function updateHomeCafeSession(
@@ -214,7 +215,8 @@ export async function updateHomeCafeSession(
     })
     .eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
+  revalidatePath("/admin/cafe/sessions");
 }
 
 /**
@@ -253,7 +255,8 @@ export async function activateHomeCafeSession(id: string) {
     })
     .eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
+  revalidatePath("/admin/cafe/sessions");
   revalidatePath("/menu");
 }
 
@@ -266,7 +269,8 @@ export async function endHomeCafeSession(id: string) {
     .update({ status: "ended", ended_at: new Date().toISOString() })
     .eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
+  revalidatePath("/admin/cafe/sessions");
   revalidatePath("/menu");
 }
 
@@ -291,7 +295,8 @@ export async function deleteHomeCafeSession(id: string) {
 
   const { error } = await supabase.from("home_cafe_sessions").delete().eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
+  revalidatePath("/admin/cafe/sessions");
   revalidatePath("/menu");
 }
 
@@ -302,7 +307,7 @@ export async function setOrderStatus(id: string, status: OrderStatus) {
   const supabase = await createClient();
   const { error } = await supabase.from("orders").update({ status }).eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
 }
 
 export async function deleteOrder(id: string) {
@@ -310,5 +315,5 @@ export async function deleteOrder(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("orders").delete().eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/admin/orders");
+  revalidatePath("/admin/cafe");
 }

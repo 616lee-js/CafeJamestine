@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/admin";
 import type { HomeCafeSession, Order, RecipeStep } from "@/lib/db-types";
 import {
-  OrdersScreen,
+  CafeScreen,
   type BrewParam,
   type IngredientLine,
   type OrderView,
@@ -63,12 +63,17 @@ function brewParams(r: RecipeRow, equipmentName: Map<string, string | null>): Br
   return rows;
 }
 
-/** Soonest plan first; sessions with no plan fall back to when they were created. */
+/** A session's planned time, or when it was created if it has none. */
 function sortKey(s: HomeCafeSession): number {
   return new Date(s.scheduled_at ?? s.created_at).getTime();
 }
 
-export default async function AdminOrdersPage({
+/** When an ended session ended (its planned/created time if that was never recorded). */
+function endedKey(s: HomeCafeSession): number {
+  return s.ended_at ? new Date(s.ended_at).getTime() : sortKey(s);
+}
+
+export default async function AdminCafePage({
   searchParams,
 }: {
   searchParams: Promise<{ session?: string }>;
@@ -78,19 +83,23 @@ export default async function AdminOrdersPage({
   const supabase = await createClient();
 
   const { data: sessionRows } = await supabase.from("home_cafe_sessions").select("*");
-  const sessions = ((sessionRows ?? []) as HomeCafeSession[]).sort((a, b) => sortKey(b) - sortKey(a));
+  const sessions = (sessionRows ?? []) as HomeCafeSession[];
+  const latest = (status: HomeCafeSession["status"], key: (s: HomeCafeSession) => number) =>
+    sessions.filter((s) => s.status === status).sort((a, b) => key(b) - key(a))[0];
 
   // Orders belong to the sitting they were placed in, so the whole page is scoped to ONE
-  // session. The scoping happens HERE rather than by filtering in the client: a bug in the
-  // component can then never show another sitting's orders.
+  // session: the one asked for, else the one taking orders, else the most recent plan, else the
+  // most recently ended. The scoping happens HERE rather than by filtering in the client: a bug
+  // in the component can then never show another sitting's orders.
   const selected =
     sessions.find((s) => s.id === requestedSessionId) ??
     sessions.find((s) => s.status === "active") ??
-    sessions[0] ??
+    latest("planned", sortKey) ??
+    latest("ended", endedKey) ??
     null;
 
   if (!selected) {
-    return <OrdersScreen sessions={[]} selected={null} orders={[]} />;
+    return <CafeScreen session={null} orders={[]} />;
   }
 
   // Receipt order, oldest at top — the order they arrived is the order you work them.
@@ -237,5 +246,5 @@ export default async function AdminOrdersPage({
         : null,
   }));
 
-  return <OrdersScreen sessions={sessions} selected={selected} orders={views} />;
+  return <CafeScreen session={selected} orders={views} />;
 }

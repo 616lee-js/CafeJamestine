@@ -54,11 +54,11 @@ export function PrimaryNav() {
   );
 }
 
-// Menu and Orders only render for admins — non-admins would hit a redirect, and RLS would
+// Menu and Cafe only render for admins — non-admins would hit a redirect, and RLS would
 // refuse the data anyway.
 const ADMIN = [
   { href: "/admin/menu", label: "Menu" },
-  { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/cafe", label: "Cafe" },
   // Reading feedback is admin-only (0032); everyone signed in can still FILE it from the widget.
   { href: "/feedback", label: "Feedback" },
 ];
