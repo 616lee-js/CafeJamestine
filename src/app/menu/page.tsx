@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PublicMenuItem } from "@/lib/db-types";
-import { Logo } from "@/components/logo";
+import { PublicMenuHeader } from "@/components/public-menu";
 import { MenuBoard } from "./menu-board";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +12,16 @@ export const metadata = {
 
 // PUBLIC — no auth, outside the (app) group so it gets no app chrome.
 //
-// Everything here comes from two SECURITY DEFINER functions. The anon role has no grant and no
+// Everything here comes from SECURITY DEFINER functions. The anon role has no grant and no
 // policy on menu_items / home_cafe_sessions / orders, so this page physically cannot read a
 // coffee, a recipe, an order, or anything admin-only.
 export default async function PublicMenuPage() {
   const supabase = await createClient();
 
-  const [menuRes, openRes] = await Promise.all([
+  const [menuRes, openRes, dateRes] = await Promise.all([
     supabase.rpc("public_menu"),
     supabase.rpc("ordering_open"),
+    supabase.rpc("active_cafe_session_date"),
   ]);
 
   // A backend that is paused, restoring, or mid-incident is an EXPECTED error for a public
@@ -31,23 +32,26 @@ export default async function PublicMenuPage() {
   const menu = (menuRes.data ?? []) as PublicMenuItem[];
   // Fail closed: if we cannot confirm a session is active, never offer the order form.
   const orderingOpen = !unreachable && openRes.data === true;
+  // The open session's date: weekday, month and day, no year. A bare "YYYY-MM-DD" is read and
+  // formatted in UTC so it can't shift a day with the server's own time zone.
+  const sessionDate = typeof dateRes.data === "string" ? dateRes.data : null;
+  const dateLabel =
+    orderingOpen && sessionDate
+      ? new Date(`${sessionDate}T00:00:00Z`).toLocaleDateString([], {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          timeZone: "UTC",
+        })
+      : null;
 
   return (
-    // Phone-first: most visitors arrive by scanning a code at the table, so the small-screen
-    // layout is compact (tight header, slim gutters) and the roomier one starts at sm.
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 pt-6 pb-12 sm:gap-8 sm:px-6 sm:pt-12 sm:pb-20">
-      <header className="flex flex-col items-center gap-1.5 text-center sm:gap-3">
-        <Logo size={36} className="sm:hidden" />
-        <Logo size={56} className="hidden sm:block" />
-        <h1 className="text-2xl leading-[1.05] tracking-tight sm:text-4xl">Café Jamestine</h1>
-        <p className="text-base text-muted-foreground sm:text-lg">
-          {unreachable
-            ? "We're having trouble loading the menu."
-            : orderingOpen
-              ? "Menu"
-              : "Not currently taking orders."}
-        </p>
-      </header>
+    // Phone-first: one column at every width, roughly the same from sm up.
+    <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col gap-5 px-5 pt-6 pb-10">
+      <PublicMenuHeader
+        dateLabel={dateLabel}
+        status={unreachable ? "unreachable" : orderingOpen ? "open" : "closed"}
+      />
 
       {unreachable ? (
         <p className="rounded-2xl border border-dashed border-[var(--slate-300)] bg-surface-sunken p-8 text-center text-sm text-muted-foreground">
