@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -10,18 +10,14 @@ import {
   type CoffeeBag,
   type CoffeeBagStatusEvent,
 } from "@/lib/db-types";
-import {
-  bagCountsByStatus,
-  coffeeStatus,
-  daysRested,
-  priceRange,
-} from "@/lib/compute";
+import { bagCountsByStatus, daysRested, priceRange } from "@/lib/compute";
 import { DateField, MoneyField, TextareaField, ViewRow } from "@/components/fields";
 import { formatMoney } from "@/lib/format";
 import { ActionButton } from "@/components/action-button";
 import { EditPanel } from "@/components/edit-panel";
 import { Button } from "@/components/ui/button";
-import { BagStatusBadge } from "@/components/status-badge";
+import { SectionHeading } from "@/components/section-heading";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -45,6 +41,7 @@ export function BagsSection({ coffeeId }: { coffeeId: string }) {
   const [bags, setBags] = useState<CoffeeBag[]>([]);
   const [events, setEvents] = useState<Record<string, CoffeeBagStatusEvent[]>>({});
   const [newBagId, setNewBagId] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
 
   async function load() {
     const supabase = createClient();
@@ -173,62 +170,65 @@ export function BagsSection({ coffeeId }: { coffeeId: string }) {
     await syncStatus(bagId, evs);
   }
 
-  const status = coffeeStatus(bags);
   const counts = bagCountsByStatus(bags);
   const range = priceRange(bags);
+  // e.g. "2 bags · 1 active, 1 frozen · $24.00–$26.00"
+  const summary = [
+    `${bags.length} bag${bags.length === 1 ? "" : "s"}`,
+    BAG_STATUSES.filter((s) => counts[s] > 0)
+      .map((s) => `${counts[s]} ${s}`)
+      .join(", "),
+    range
+      ? range.min === range.max
+        ? formatMoney(range.min)
+        : `${formatMoney(range.min)}–${formatMoney(range.max)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <section className="flex flex-col gap-4 border-t border-border pt-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
-          Bags
-        </h2>
-        <Button size="sm" variant="outline" onClick={addBag}>
-          <Plus />
-          Add bag
-        </Button>
-      </div>
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        open={open}
+        onToggle={() => setOpen((o) => !o)}
+        controls="coffee-bags"
+        action={
+          <Button size="sm" variant="outline" onClick={addBag}>
+            <Plus />
+            Add bag
+          </Button>
+        }
+      >
+        Bags
+      </SectionHeading>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span className="flex items-center gap-1">
-          Status: {status ? <BagStatusBadge status={status} /> : "—"}
-        </span>
-        <span>
-          Bags:{" "}
-          {bags.length === 0
-            ? "0"
-            : BAG_STATUSES.filter((s) => counts[s] > 0)
-                .map((s) => `${counts[s]} ${s}`)
-                .join(" · ")}
-        </span>
-        <span>
-          Price:{" "}
-          {range
-            ? range.min === range.max
-              ? formatMoney(range.min)
-              : `${formatMoney(range.min)}–${formatMoney(range.max)}`
-            : "—"}
-        </span>
-      </div>
-
-      {bags.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No bags yet.</p>
-      ) : (
-        <ul className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))]">
-          {bags.map((bag) => (
-            <BagCard
-              key={bag.id}
-              bag={bag}
-              events={events[bag.id] ?? []}
-              initialEditing={bag.id === newBagId}
-              onSave={saveBag}
-              onDelete={deleteBag}
-              onAddEvent={addEvent}
-              onUpdateEvent={updateEvent}
-              onDeleteEvent={deleteEvent}
-            />
-          ))}
-        </ul>
+      {open && (
+        <div id="coffee-bags" className="flex flex-col gap-3">
+          {bags.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No bags yet.</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">{summary}</p>
+              <ul className="overflow-hidden rounded-xl border border-border bg-card">
+                {bags.map((bag, i) => (
+                  <BagCard
+                    key={bag.id}
+                    bag={bag}
+                    ruled={i > 0}
+                    events={events[bag.id] ?? []}
+                    initialEditing={bag.id === newBagId}
+                    onSave={saveBag}
+                    onDelete={deleteBag}
+                    onAddEvent={addEvent}
+                    onUpdateEvent={updateEvent}
+                    onDeleteEvent={deleteEvent}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       )}
     </section>
   );
@@ -236,6 +236,7 @@ export function BagsSection({ coffeeId }: { coffeeId: string }) {
 
 function BagCard({
   bag,
+  ruled,
   events,
   initialEditing = false,
   onSave,
@@ -245,6 +246,8 @@ function BagCard({
   onDeleteEvent,
 }: {
   bag: CoffeeBag;
+  /** Every bag after the first is ruled off from the one above. */
+  ruled: boolean;
   events: CoffeeBagStatusEvent[];
   initialEditing?: boolean;
   onSave: (id: string, patch: Partial<CoffeeBag>) => void;
@@ -288,50 +291,61 @@ function BagCard({
     .join(" · ");
 
   return (
-    <li className="flex flex-col rounded-xl border border-border bg-card">
-      <div className="flex flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-col">
-            <span className="text-base font-semibold text-heading">
-              {bag.roast_date ? `Roasted ${bag.roast_date}` : "No roast date"}
-            </span>
-            {description && (
-              <span className="text-sm text-muted-foreground">{description}</span>
-            )}
+    <li className={cn("flex flex-col", ruled && "border-t border-rule-faint")}>
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+        <div className="flex min-w-0 flex-col">
+          <span className="text-[15px] font-semibold text-heading">
+            {bag.roast_date ? `Roasted ${bag.roast_date}` : "No roast date"}
+          </span>
+          {description && (
+            <span className="text-[13px] text-muted-foreground">{description}</span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Quick status change — logs an event at now, exactly like the timeline below,
+              so days-rested stays derived from the same source. The current status is the
+              highlighted segment, so the row needs no separate status badge. */}
+          <div
+            role="group"
+            aria-label="Bag status"
+            className="inline-flex overflow-hidden rounded-lg border border-border bg-card"
+          >
+            {BAG_STATUSES.map((s, i) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={s === bag.status}
+                disabled={s === bag.status}
+                onClick={() => onAddEvent(bag.id, s, new Date().toISOString())}
+                className={cn(
+                  "h-7 px-2.5 text-xs font-medium transition-colors",
+                  i > 0 && "border-l border-border",
+                  s === bag.status
+                    ? "bg-primary text-primary-foreground"
+                    : "text-body hover:bg-surface-selected",
+                )}
+              >
+                {s}
+              </button>
+            ))}
           </div>
-          <BagStatusBadge status={bag.status} />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            aria-expanded={open}
+            aria-label={open ? "Hide details" : "Details"}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+          </Button>
         </div>
-
-        {/* Quick status change — logs an event at now, exactly like the timeline below,
-            so days-rested stays derived from the same source. */}
-        <div className="flex flex-wrap gap-1">
-          {BAG_STATUSES.map((s) => (
-            <Button
-              key={s}
-              type="button"
-              size="xs"
-              variant={s === bag.status ? "default" : "outline"}
-              aria-pressed={s === bag.status}
-              disabled={s === bag.status}
-              onClick={() => onAddEvent(bag.id, s, new Date().toISOString())}
-            >
-              {s}
-            </Button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-heading"
-        >
-          {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-          {open ? "Hide details" : "Details"}
-        </button>
       </div>
 
       {open && (
-        <div className="flex flex-col gap-5 border-t border-border p-4">
+        <div className="flex flex-col gap-5 border-t border-rule-faint p-4">
           {/* Scalars: view / edit */}
           {!editing ? (
             <div className="flex flex-col gap-2">

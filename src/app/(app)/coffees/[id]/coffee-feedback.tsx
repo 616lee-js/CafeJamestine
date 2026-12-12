@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EditPanel } from "@/components/edit-panel";
+import { RatingDots } from "@/components/rating-dots";
+import { SectionHeading } from "@/components/section-heading";
+import { cn } from "@/lib/utils";
 
 /**
  * One tasting category as it applies to a coffee. The auto* values are computed by the page from
@@ -58,114 +61,72 @@ export function CoffeeFeedback({
   overall: OverallFeedback;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
+  const overallValue = overall.override ?? overall.average;
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">Feedback</h2>
-        <p className="text-sm text-muted-foreground">
-          Each category starts as the average of this coffee&apos;s completed sessions. Override
-          any of them to describe the coffee in your own words.
-        </p>
-      </div>
-      <ul className="flex flex-col gap-2">
-        {rows.map((row) => (
-          <li key={row.categoryId}>
-            {editing === row.categoryId ? (
-              <CategoryEditor coffeeId={coffeeId} row={row} onDone={() => setEditing(null)} />
-            ) : (
-              <CategoryView
-                coffeeId={coffeeId}
-                row={row}
-                onEdit={() => setEditing(row.categoryId)}
-              />
-            )}
-          </li>
-        ))}
-        {/* Overall enjoyment closes the categories, as it does in a session's Feedback. */}
-        <li>
-          {editing === OVERALL ? (
-            <OverallEditor coffeeId={coffeeId} overall={overall} onDone={() => setEditing(null)} />
-          ) : (
-            <OverallView coffeeId={coffeeId} overall={overall} onEdit={() => setEditing(OVERALL)} />
-          )}
-        </li>
-      </ul>
+      <SectionHeading open={open} onToggle={() => setOpen((o) => !o)} controls="coffee-feedback">
+        Feedback
+      </SectionHeading>
+      {open && (
+        <div id="coffee-feedback" className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Each category starts as the average of this coffee&apos;s completed sessions. Override
+            any of them to describe the coffee in your own words.
+          </p>
+          {/* One ruled list. A row opens its editor; the source of each value (session average
+              or your own) and the reset live in that editor, not here. */}
+          <ul className="overflow-hidden rounded-xl border border-border bg-card">
+            {rows.map((row, i) => (
+              <li key={row.categoryId} className={cn(i > 0 && "border-t border-rule-faint")}>
+                {editing === row.categoryId ? (
+                  <div className="p-2">
+                    <CategoryEditor coffeeId={coffeeId} row={row} onDone={() => setEditing(null)} />
+                  </div>
+                ) : (
+                  <CategoryView row={row} onEdit={() => setEditing(row.categoryId)} />
+                )}
+              </li>
+            ))}
+            {/* Overall enjoyment closes the categories, as it does in a session's Feedback. */}
+            <li className={cn(rows.length > 0 && "border-t border-rule-faint")}>
+              {editing === OVERALL ? (
+                <div className="p-2">
+                  <OverallEditor coffeeId={coffeeId} overall={overall} onDone={() => setEditing(null)} />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditing(OVERALL)}
+                  aria-label="Edit overall enjoyment"
+                  className={ROW}
+                >
+                  <span className="text-[15px] font-semibold text-heading">Overall enjoyment</span>
+                  <span className="shrink-0 font-mono text-sm text-heading">
+                    {overallValue != null ? `${fmt(overallValue)} / 10` : "—"}
+                  </span>
+                </button>
+              )}
+            </li>
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
 
-function OverallView({
-  coffeeId,
-  overall,
-  onEdit,
-}: {
-  coffeeId: string;
-  overall: OverallFeedback;
-  onEdit: () => void;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState(false);
+const ROW =
+  "flex w-full items-center justify-between gap-4 px-4 py-[11px] text-left transition-colors hover:bg-surface-selected/60";
 
-  async function reset() {
-    setBusy(true);
-    const { error } = await createClient()
-      .from("coffees")
-      .update({ rating_override: null })
-      .eq("id", coffeeId);
-    setBusy(false);
-    if (error) {
-      toast.error(`Could not reset overall enjoyment: ${error.message}`);
-      return;
-    }
-    startTransition(() => router.refresh());
-  }
-
+/** Where a value comes from: the session average, or your own. Shown in the editors only. */
+function sourceLine(override: boolean, ratedCount: number, notesOverride = false) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-base font-semibold text-heading">Overall enjoyment</span>
-        <span className="text-xs text-muted-foreground">
-          {overall.override != null
-            ? "Your rating"
-            : overall.ratedCount > 0
-              ? `Average of ${overall.ratedCount} session${overall.ratedCount === 1 ? "" : "s"}`
-              : "Not rated in any session yet"}
-        </span>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <span className="mr-2 font-display text-xl tabular-nums text-heading">
-          {(overall.override ?? overall.average) != null
-            ? `${fmt((overall.override ?? overall.average) as number)}/10`
-            : "—"}
-        </span>
-        {overall.override != null && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={busy || pending}
-            onClick={reset}
-            aria-label="Reset overall enjoyment to the session average"
-          >
-            <RotateCcw />
-            Reset
-          </Button>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={onEdit}
-          disabled={busy || pending}
-          aria-label="Edit overall enjoyment"
-        >
-          <Pencil />
-          Edit
-        </Button>
-      </div>
-    </div>
+    (override
+      ? "Your rating"
+      : ratedCount > 0
+        ? `Average of ${ratedCount} session${ratedCount === 1 ? "" : "s"}`
+        : "Not rated in any session yet") + (notesOverride ? " · your notes" : "")
   );
 }
 
@@ -182,6 +143,21 @@ function OverallEditor({
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
   const [value, setValue] = useState(overall.override != null ? fmt(overall.override) : "");
+
+  async function reset() {
+    setBusy(true);
+    const { error } = await createClient()
+      .from("coffees")
+      .update({ rating_override: null })
+      .eq("id", coffeeId);
+    setBusy(false);
+    if (error) {
+      toast.error(`Could not reset overall enjoyment: ${error.message}`);
+      return;
+    }
+    onDone();
+    startTransition(() => router.refresh());
+  }
 
   async function save() {
     let next: number | null = null;
@@ -214,6 +190,12 @@ function OverallEditor({
       onSave={save}
       saving={busy || pending}
     >
+      <SourceRow
+        text={sourceLine(overall.override != null, overall.ratedCount)}
+        onReset={overall.override != null ? reset : undefined}
+        resetLabel="Reset overall enjoyment to the session average"
+        disabled={busy || pending}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="fb-overall">Rating (0–10)</Label>
         <Input
@@ -238,87 +220,40 @@ function fmt(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
-function CategoryView({
-  coffeeId,
-  row,
-  onEdit,
-}: {
-  coffeeId: string;
-  row: FeedbackRow;
-  onEdit: () => void;
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState(false);
-
+function CategoryView({ row, onEdit }: { row: FeedbackRow; onEdit: () => void }) {
   const rating = row.ratingOverride ?? row.autoRating;
   const notes = row.notesOverride ?? row.autoNotes;
-  const overridden = row.ratingOverride != null || row.notesOverride != null;
-
-  async function reset() {
-    setBusy(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("coffee_feedback")
-      .delete()
-      .eq("coffee_id", coffeeId)
-      .eq("category_id", row.categoryId);
-    setBusy(false);
-    if (error) {
-      toast.error(`Could not reset ${row.display}: ${error.message}`);
-      return;
-    }
-    startTransition(() => router.refresh());
-  }
-
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-base font-semibold text-heading">{row.display}</span>
-          <span className="text-xs text-muted-foreground">
-            {row.ratingOverride != null
-              ? "Your rating"
-              : row.ratedCount > 0
-                ? `Average of ${row.ratedCount} session${row.ratedCount === 1 ? "" : "s"}`
-                : "Not rated in any session yet"}
-            {row.notesOverride != null ? " · your notes" : ""}
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <span className="mr-2 text-sm tabular-nums text-heading">
-            {rating != null ? `${fmt(rating)}/5` : "—"}
-          </span>
-          {overridden && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy || pending}
-              onClick={reset}
-              aria-label={`Reset ${row.display} to the session average`}
-            >
-              <RotateCcw />
-              Reset
-            </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onEdit}
-            disabled={busy || pending}
-            aria-label={`Edit ${row.display}`}
-          >
-            <Pencil />
-            Edit
-          </Button>
-        </div>
-      </div>
-      {notes ? (
-        <p className="whitespace-pre-wrap text-sm text-body">{notes}</p>
-      ) : (
-        <p className="text-sm text-muted-foreground">No notes yet.</p>
+    <button type="button" onClick={onEdit} aria-label={`Edit ${row.display}`} className={ROW}>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[15px] font-medium text-heading">{row.display}</span>
+        {notes && <span className="whitespace-pre-wrap text-[13px] text-muted-foreground">{notes}</span>}
+      </span>
+      <RatingDots value={rating} className="shrink-0" />
+    </button>
+  );
+}
+
+/** The editor's first line: where the value comes from, and Reset when it's your own. */
+function SourceRow({
+  text,
+  onReset,
+  resetLabel,
+  disabled,
+}: {
+  text: string;
+  onReset?: () => void;
+  resetLabel: string;
+  disabled: boolean;
+}) {
+  return (
+    <div className="flex min-h-8 items-center justify-between gap-3">
+      <span className="text-xs text-muted-foreground">{text}</span>
+      {onReset && (
+        <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onReset} aria-label={resetLabel}>
+          <RotateCcw />
+          Reset
+        </Button>
       )}
     </div>
   );
@@ -344,6 +279,23 @@ function CategoryEditor({
   const [busy, setBusy] = useState(false);
   const [rating, setRating] = useState(row.ratingOverride != null ? fmt(row.ratingOverride) : "");
   const [notes, setNotes] = useState(row.notesOverride ?? row.autoNotes);
+  const overridden = row.ratingOverride != null || row.notesOverride != null;
+
+  async function reset() {
+    setBusy(true);
+    const { error } = await createClient()
+      .from("coffee_feedback")
+      .delete()
+      .eq("coffee_id", coffeeId)
+      .eq("category_id", row.categoryId);
+    setBusy(false);
+    if (error) {
+      toast.error(`Could not reset ${row.display}: ${error.message}`);
+      return;
+    }
+    onDone();
+    startTransition(() => router.refresh());
+  }
 
   async function save() {
     let ratingOverride: number | null = null;
@@ -396,7 +348,12 @@ function CategoryEditor({
       onSave={save}
       saving={busy || pending}
     >
-
+      <SourceRow
+        text={sourceLine(row.ratingOverride != null, row.ratedCount, row.notesOverride != null)}
+        onReset={overridden ? reset : undefined}
+        resetLabel={`Reset ${row.display} to the session average`}
+        disabled={busy || pending}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={ratingId}>Rating (1–5)</Label>
         <Input

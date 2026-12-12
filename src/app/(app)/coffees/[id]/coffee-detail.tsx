@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pencil, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import type { Coffee, RecipeType, SeedRow } from "@/lib/db-types";
@@ -31,6 +31,8 @@ import { BagsSection } from "./bags-section";
 import { EditPanel } from "@/components/edit-panel";
 import { PageHeader } from "@/components/page-header";
 import { Thumb } from "@/components/thumb";
+import { SectionHeading } from "@/components/section-heading";
+import { SpecItem, SpecSheet } from "@/components/spec-sheet";
 import { CoffeeFeedback, type FeedbackRow } from "./coffee-feedback";
 
 const NONE = "__none__";
@@ -84,6 +86,9 @@ export function CoffeeDetail({
   const [draft, setDraft] = useState<Coffee>(coffee);
   const [draftNames, setDraftNames] = useState<Names>(initialNames);
   const [busy, setBusy] = useState(false);
+  // Collapsible sections start open; the state is this view's alone, not remembered.
+  const [recipesOpen, setRecipesOpen] = useState(true);
+  const [sessionsOpen, setSessionsOpen] = useState(true);
 
   const roastName = (id: string | null) =>
     roastLevels.find((r) => r.id === id)?.name ?? null;
@@ -175,47 +180,56 @@ export function CoffeeDetail({
           />
 
           {/* Read grid — empty fields render nothing at all, no dashes or N/A. */}
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2 min-[60rem]:grid-cols-3">
-            <ViewRow label="Roaster" value={names.roaster} />
-            <ViewRow label="Country" value={names.country} />
-            <ViewRow label="Region" value={names.region} />
-            <ViewRow label="Producer" value={names.producer} />
-            <ViewRow label="Roast level" value={roastName(row.roast_level_id)} />
-            <ViewRow label="Recommended rest" value={row.recommended_rest} />
-            <ViewRow label="Elevation" value={row.elevation} />
-            <ViewRow
+          <SpecSheet columns={3}>
+            <SpecItem label="Roaster" value={names.roaster} />
+            <SpecItem label="Country" value={names.country} />
+            <SpecItem label="Region" value={names.region} />
+            <SpecItem label="Producer" value={names.producer} />
+            <SpecItem label="Roast level" value={roastName(row.roast_level_id)} />
+            <SpecItem label="Recommended rest" value={row.recommended_rest} />
+            <SpecItem label="Elevation" value={row.elevation} />
+            <SpecItem
               label="Website"
               value={
                 row.website_url ? (
-                  <a href={row.website_url} className="underline" target="_blank" rel="noreferrer">
+                  <a href={row.website_url} className="break-all underline" target="_blank" rel="noreferrer">
                     {row.website_url}
                   </a>
-                ) : undefined
+                ) : null
               }
             />
-            <div className="flex flex-col gap-1 py-1.5">
-              <span className="eyebrow">Processes</span>
-              <MultiReferenceSelect
-                table="processes"
-                joinTable="coffee_processes"
-                refColumn="process_id"
-                coffeeId={row.id}
-                readOnly
-              />
-            </div>
-            <div className="flex flex-col gap-1 py-1.5">
-              <span className="eyebrow">Varietals</span>
-              <MultiReferenceSelect
-                table="varietals"
-                joinTable="coffee_varietals"
-                refColumn="varietal_id"
-                coffeeId={row.id}
-                readOnly
-              />
-            </div>
-          </div>
+            <SpecItem
+              label="Processes"
+              value={
+                <MultiReferenceSelect
+                  table="processes"
+                  joinTable="coffee_processes"
+                  refColumn="process_id"
+                  coffeeId={row.id}
+                  readOnly
+                />
+              }
+            />
+            <SpecItem
+              label="Varietals"
+              value={
+                <MultiReferenceSelect
+                  table="varietals"
+                  joinTable="coffee_varietals"
+                  refColumn="varietal_id"
+                  coffeeId={row.id}
+                  readOnly
+                />
+              }
+            />
+          </SpecSheet>
 
-          <ViewRow label="Flavor notes" value={row.flavor_notes} prose />
+          {row.flavor_notes && (
+            <div className="flex flex-col gap-1">
+              <span className="eyebrow">Flavor notes</span>
+              <p className="whitespace-pre-wrap text-base text-heading">{row.flavor_notes}</p>
+            </div>
+          )}
           <ViewRow label="Other notes / description" value={row.notes} prose />
 
           {(row.salinity || row.humidity) && (
@@ -418,76 +432,90 @@ export function CoffeeDetail({
       {/* Recipes filed under this coffee — the coffee → recipe direction of the many-to-many
           link. Linking and unlinking happens on the recipe, so this side is navigation only. */}
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+        <SectionHeading
+          open={recipesOpen}
+          onToggle={() => setRecipesOpen((o) => !o)}
+          controls="coffee-recipes"
+        >
           Recipes for this coffee
-        </h2>
-        {recipes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            None yet — open a recipe and link it to this coffee.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {recipes.map((r) => (
-              <li key={r.id}>
-                <Link
-                  href={`/recipes/${r.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-selected"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="flex items-center gap-1.5 truncate font-medium text-heading">
-                      {r.isFavorite && (
-                        <Star
-                          aria-label="Favorite"
-                          className="size-[14px] shrink-0 fill-favorite text-favorite"
-                        />
-                      )}
-                      {r.name || "Untitled recipe"}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {[
-                        r.recipeType === "brewed_coffee" ? "Brewed" : "Specialty",
-                        r.method,
-                        r.isStandard ? "standard" : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        </SectionHeading>
+        {recipesOpen && (
+          <div id="coffee-recipes">
+            {recipes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                None yet — open a recipe and link it to this coffee.
+              </p>
+            ) : (
+              <ul>
+                {recipes.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/recipes/${r.id}`} className={LINK_ROW}>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex items-center gap-1.5 truncate text-[15px] font-semibold text-heading">
+                          {r.isFavorite && (
+                            <Star
+                              aria-label="Favorite"
+                              className="size-[14px] shrink-0 fill-favorite text-favorite"
+                            />
+                          )}
+                          {r.name || "Untitled recipe"}
+                        </span>
+                        <span className="text-[13px] text-muted-foreground">
+                          {[
+                            r.recipeType === "brewed_coffee" ? "Brewed" : "Specialty",
+                            r.method,
+                            r.isStandard ? "standard" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
 
       {/* Sessions that used this coffee — the coffee → session direction (navigation only). */}
       <section className="flex flex-col gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-snug text-heading">
+        <SectionHeading
+          open={sessionsOpen}
+          onToggle={() => setSessionsOpen((o) => !o)}
+          controls="coffee-sessions"
+        >
           Sessions brewed with this coffee
-        </h2>
-        {sessions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No sessions yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {sessions.map((s) => (
-              <li key={s.id}>
-                <Link
-                  href={`/sessions/${s.id}?from=/coffees/${row.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 transition-colors hover:bg-surface-selected"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate font-medium text-heading">{s.label}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {s.date ? new Date(s.date).toLocaleDateString() : ""}
-                    </span>
-                  </span>
-                  <SessionStatusBadge status={s.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+        </SectionHeading>
+        {sessionsOpen && (
+          <div id="coffee-sessions">
+            {sessions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No sessions yet.</p>
+            ) : (
+              <ul>
+                {sessions.map((s) => (
+                  <li key={s.id}>
+                    <Link href={`/sessions/${s.id}?from=/coffees/${row.id}`} className={LINK_ROW}>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-[15px] font-semibold text-heading">{s.label}</span>
+                        <span className="text-[13px] text-muted-foreground">
+                          {s.date ? new Date(s.date).toLocaleDateString() : ""}
+                        </span>
+                      </span>
+                      <SessionStatusBadge status={s.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
     </div>
   );
 }
+
+const LINK_ROW =
+  "flex items-center justify-between gap-3 border-t border-rule-faint py-[11px] text-inherit transition-colors hover:bg-surface-selected/60";
